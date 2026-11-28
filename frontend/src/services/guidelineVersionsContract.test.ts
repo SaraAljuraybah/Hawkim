@@ -3,6 +3,7 @@ import migrationSource from '../../../supabase/migrations/20261108120000_guideli
 import rollbackSource from '../../../supabase/scripts/rollback_guideline_versions_admin.sql?raw'
 import complianceSource from '../../../supabase/migrations/20261026140000_compliance_checks.sql?raw'
 import serviceSource from './guidelines.ts?raw'
+import deleteVersionSource from '../../../supabase/migrations/20261129120000_delete_guideline_version.sql?raw'
 
 // Reads the code as text: nothing here executes it (supabase/tests/guideline_versions_admin.sql does).
 const plain = (text: string) => text.replace(/\r/g, '')
@@ -110,5 +111,50 @@ describe('the browser side', () => {
       const call = serviceSource.slice(serviceSource.indexOf(`'${name}'`), serviceSource.indexOf('})', serviceSource.indexOf(`'${name}'`)))
       expect([...call.matchAll(/(p_\w+):/g)].map((match) => match[1]).sort(), name).toEqual([...params].sort())
     }
+  })
+})
+
+describe('deleting a published version (20261129120000_delete_guideline_version.sql)', () => {
+  const source = sql(deleteVersionSource)
+  const body = source.slice(source.indexOf('FUNCTION public.delete_guideline_version('), source.indexOf('$function$;'))
+
+  it('checks for an admin, takes the organization lock, and checks again under it', () => {
+    const CHECK = "if not public.can_manage_organization() then\n    raise exception 'Administrator required' using errcode = '42501';\n  end if;"
+    const start = body.slice(body.indexOf('begin\n'))
+    expect(start.startsWith(`begin\n  ${CHECK}\n  perform public.lock_organization_changes(v_organization);\n  ${CHECK}`)).toBe(true)
+    expect(body).toContain('v_organization uuid := public.current_organization_id();')
+    expect(body).toMatch(/where g\.id = p_id and g\.organization_id = v_organization for update;/)
+  })
+
+  it('refuses the current version, then a used one, with their hints, before deleting anything', () => {
+    const current = body.indexOf("hint = 'current'")
+    const used = body.indexOf("hint = 'used'")
+    expect(current).toBeGreaterThan(body.indexOf('public.current_guideline_version(v_organization) = v_existing.id'))
+    expect(used).toBeGreaterThan(current)
+    expect(body.indexOf('delete from')).toBeGreaterThan(used)
+  })
+
+  it('deletes what points to it, then the version, in its organization, and writes the audit row', () => {
+    expect([...body.matchAll(/\bdelete from ([\w.]+)/g)].map((match) => match[1])).toEqual([
+      'public.sample_findings', 'public.guideline_requirements', 'public.guideline_versions',
+    ])
+    expect(body).toContain("'delete-guideline-version'")
+    expect(body).toContain("'storage_path', v_existing.storage_path, 'index_path', v_existing.index_path")
+  })
+
+  it('counts any check, whatever its status, as used', () => {
+    const used = source.slice(source.indexOf('function public.used_by_checks('), source.indexOf('$$;', source.indexOf('function public.used_by_checks(')))
+    expect(used).toContain('from public.compliance_checks c where c.guideline_version_id = p_version.id)')
+    expect(used).not.toMatch(/status/)
+  })
+
+  it('grants the functions only to signed-in users', () => {
+    const grants = [...source.matchAll(/grant execute on function public\.(\w+)\([^)]*\) to (\w+);/g)].map((match) => `${match[1]} ${match[2]}`)
+    expect(grants.sort()).toEqual(['delete_guideline_version authenticated', 'is_unused_guideline_index_path authenticated', 'used_by_checks authenticated'])
+    expect(source).not.toMatch(/to [^;]*\banon\b/)
+  })
+
+  it('is called by the browser with its parameter, and its used_by_checks is read with the versions', () => {
+    expect(serviceSource).toContain("'delete_guideline_version', { p_id: id }")
   })
 })

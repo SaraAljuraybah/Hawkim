@@ -16,7 +16,7 @@ import { supabase } from './supabase'
 /** The hint start_compliance_check raises when this version already has a completed check. */
 export const CHECK_ALREADY_COMPLETED_HINT = 'check-already-completed'
 
-const GUIDELINE_COLUMNS = `id, name, version, issued_date, effective_date, file_name, added_by, added_at, source, storage_path, file_size, draft_id,
+const GUIDELINE_COLUMNS = `id, name, version, issued_date, effective_date, file_name, added_by, added_at, source, storage_path, file_size, draft_id, used_by_checks,
   guideline_requirements!guideline_requirements_guideline_version_id_fkey (count)`
 
 /** A version's passages are read in pages of this many (the API returns at most 1,000 rows at a time). */
@@ -38,6 +38,8 @@ export interface GuidelineVersionRow {
   guideline_requirements: { count: number }[]
   /** The added version this one was published from (GVP phase 2); null for the others. */
   draft_id?: string | null
+  /** Whether a compliance check used it (computed column, 20261129120000_delete_guideline_version.sql). */
+  used_by_checks?: boolean | null
 }
 
 /** One of a version's requirement passages, as guideline_requirements stores it. */
@@ -68,6 +70,8 @@ export function toGuidelineVersion(row: GuidelineVersionRow): GuidelineVersion {
     ...(row.file_size ? { fileSize: row.file_size } : {}),
     requirements: [],
     requirementCount: row.guideline_requirements?.[0]?.count ?? 0,
+    // Unknown (not read) counts as used: Delete stays disabled.
+    usedByChecks: row.used_by_checks !== false,
   }
 }
 

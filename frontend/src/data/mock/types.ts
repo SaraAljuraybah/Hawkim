@@ -523,6 +523,11 @@ export interface GuidelineVersion {
   requirementCount?: number
   /** Added by an admin and never current: it can be deleted, and its version number changed. */
   neverCurrent?: boolean
+  /**
+   * A published version: whether a compliance check used it (the database's used_by_checks). One that
+   * wasn't, and isn't current, can be deleted; unknown counts as used.
+   */
+  usedByChecks?: boolean
   /** A published version that was added on the website: the id it had while it was being processed. */
   fromDraftId?: string
   /** For an added version: processing by the compliance service before it can be made current. */

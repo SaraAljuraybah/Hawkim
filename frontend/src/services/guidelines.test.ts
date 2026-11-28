@@ -3,9 +3,11 @@ import {
   attachGuidelineFile,
   createGuidelineVersion,
   deleteAddedGuidelineVersion,
+  deletePublishedGuidelineVersion,
   GuidelineError,
   guidelineError,
   removeGuidelineFile,
+  removeGuidelineIndex,
   signedGuidelineFileUrl,
   toAddedGuidelineVersion,
   updateAddedGuidelineVersion,
@@ -13,7 +15,7 @@ import {
   uploadGuidelineFile,
 } from './guidelines'
 
-const bucket = { upload: vi.fn(), remove: vi.fn(), createSignedUrl: vi.fn() }
+const bucket = { upload: vi.fn(), remove: vi.fn(), createSignedUrl: vi.fn(), list: vi.fn() }
 const from = vi.fn(() => bucket)
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ supabase: () => ({ storage: { from }, rpc }) }))
@@ -86,6 +88,44 @@ describe('saving versions', () => {
     expect(guidelineError({ message: 'x', code: 'P0002' }).reason).toBe('other')
     expect(guidelineError({ message: 'x', hint: 'something-new' }).reason).toBe('other')
     expect(guidelineError({ message: 'x' })).toBeInstanceOf(GuidelineError)
+  })
+})
+
+describe('deleting a published version', () => {
+  it('calls delete_guideline_version and returns its PDF and index paths', async () => {
+    rpc.mockResolvedValue({ data: { outcome: 'deleted', storage_path: 'org/files/31.pdf', index_path: 'org/versions/d31' }, error: null })
+    expect(await deletePublishedGuidelineVersion('uuid-31')).toEqual({ storagePath: 'org/files/31.pdf', indexPath: 'org/versions/d31' })
+    expect(rpc).toHaveBeenLastCalledWith('delete_guideline_version', { p_id: 'uuid-31' })
+    rpc.mockResolvedValue({ data: { outcome: 'deleted', storage_path: null, index_path: null }, error: null })
+    expect(await deletePublishedGuidelineVersion('uuid-30')).toEqual({})
+  })
+
+  it('reads the current and used refusals', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'x', code: '23514', hint: 'current' } })
+    await expect(deletePublishedGuidelineVersion('uuid-32')).rejects.toMatchObject({ reason: 'current' })
+    rpc.mockResolvedValue({ data: null, error: { message: 'x', code: '23514', hint: 'used' } })
+    await expect(deletePublishedGuidelineVersion('uuid-40')).rejects.toMatchObject({ reason: 'used' })
+  })
+
+  it('removes every file in the index folder from guideline-indexes, then stops', async () => {
+    bucket.list
+      .mockResolvedValueOnce({ data: [{ name: 'units.json', id: 'a' }, { name: 'embeddings.npy.part0001', id: 'b' }, { name: 'sub', id: null }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+    bucket.remove.mockResolvedValue({ data: [{}, {}], error: null })
+    await removeGuidelineIndex('org/versions/d31')
+    expect(from).toHaveBeenCalledWith('guideline-indexes')
+    expect(bucket.list).toHaveBeenCalledWith('org/versions/d31', { limit: 1000 })
+    expect(bucket.remove).toHaveBeenCalledTimes(1)
+    expect(bucket.remove).toHaveBeenCalledWith(['org/versions/d31/units.json', 'org/versions/d31/embeddings.npy.part0001'])
+  })
+
+  it('stops quietly when nothing could be removed or listing fails', async () => {
+    bucket.list.mockResolvedValue({ data: [{ name: 'units.json', id: 'a' }], error: null })
+    bucket.remove.mockResolvedValue({ data: [], error: null })
+    await expect(removeGuidelineIndex('org/versions/d31')).resolves.toBeUndefined()
+    expect(bucket.remove).toHaveBeenCalledTimes(1)
+    bucket.list.mockRejectedValue(new Error('offline'))
+    await expect(removeGuidelineIndex('org/versions/d31')).resolves.toBeUndefined()
   })
 })
 

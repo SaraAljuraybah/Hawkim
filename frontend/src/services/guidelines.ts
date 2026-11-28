@@ -13,6 +13,8 @@ import { supabase } from './supabase'
 import { organizationFolder } from './organizationFolder'
 
 const BUCKET = 'guideline-files'
+/** A version's index (built by the compliance service): the files in "<organization id>/versions/<id>/". */
+const INDEX_BUCKET = 'guideline-indexes'
 
 /** Why saving failed: a rule the database refused (its hint), or what went wrong around it. */
 export type GuidelineFailure =
@@ -30,6 +32,9 @@ export type GuidelineFailure =
   | 'file-exists'
   /** Another added version is still waiting for or being processed (one at a time). */
   | 'version-processing'
+  /** Deleting a published version: it is the current one, or a compliance check used it. */
+  | 'current'
+  | 'used'
   | 'upload'
   | 'permission'
   | 'other'
@@ -37,6 +42,7 @@ export type GuidelineFailure =
 const HINTS: GuidelineFailure[] = [
   'title-invalid', 'version-invalid', 'version-exists', 'version-not-higher', 'issued-required', 'issued-after-added',
   'source-invalid', 'file-not-pdf', 'file-too-large', 'file-missing', 'file-in-use', 'file-exists', 'version-processing',
+  'current', 'used',
 ]
 
 export class GuidelineError extends Error {
@@ -213,6 +219,41 @@ export async function deleteAddedGuidelineVersion(id: string): Promise<{ outcome
   const result = await call<{ outcome?: string; storage_path?: string | null } | null>('delete_guideline_draft', { p_id: id })
   if (result?.outcome === 'cancel-requested') return { outcome: 'cancelled' }
   return { outcome: 'deleted', ...(result?.storage_path ? { storagePath: result.storage_path } : {}) }
+}
+
+/**
+ * Removes a deleted version's index folder (the files directly in it). Best effort, like
+ * removeGuidelineFile: the database lets an admin remove only a folder no version uses, and a folder
+ * left behind is only unused storage.
+ */
+export async function removeGuidelineIndex(indexPath: string): Promise<void> {
+  try {
+    const bucket = supabase().storage.from(INDEX_BUCKET)
+    // At most 1,000 names are listed at a time; stop when nothing more is listed or removed.
+    for (let round = 0; round < 20; round++) {
+      const { data, error } = await bucket.list(indexPath, { limit: 1000 })
+      if (error || !data) return
+      const names = data.filter((item) => item.id).map((item) => `${indexPath}/${item.name}`)
+      if (names.length === 0) return
+      const removed = await bucket.remove(names)
+      if (removed.error || !removed.data?.length) return
+    }
+  } catch {
+    // Left in the bucket; nothing refers to it.
+  }
+}
+
+/**
+ * Deletes a published version that isn't current and that no compliance check used, with its
+ * requirements; returns its PDF's and index's paths, for the browser to remove. Refused with
+ * 'current' or 'used' otherwise.
+ */
+export async function deletePublishedGuidelineVersion(id: string): Promise<{ storagePath?: string; indexPath?: string }> {
+  const result = await call<{ storage_path?: string | null; index_path?: string | null } | null>('delete_guideline_version', { p_id: id })
+  return {
+    ...(result?.storage_path ? { storagePath: result.storage_path } : {}),
+    ...(result?.index_path ? { indexPath: result.index_path } : {}),
+  }
 }
 
 /** A link to a version's PDF that works for 10 minutes. */

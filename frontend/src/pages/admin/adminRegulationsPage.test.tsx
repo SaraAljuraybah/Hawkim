@@ -8,13 +8,17 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { AdminRegulationsPage } from './AdminRegulationsPage'
 import { RegulationDetailsPage } from './RegulationDetailsPage'
 import { navLinks } from '../../lib/sidebarNav'
+import { deleteBlocker, deleteRefusal } from '../../lib/guidelines'
+import { guidelineError } from '../../services/guidelines'
 
 const requirement = { id: 'R1', module: 'Module I', section: 'I.B.10', sectionTitle: 'Record management', shortTitle: 'Access', page: 22, summary: '' }
 const fixture = vi.hoisted(() => ({ titles: [] as string[], addedStatus: 'ready' as 'ready' | 'loading' | 'error' }))
-const v30: GuidelineVersion = { id: 'gvp-3-0', version: '3.0', effectiveDate: '2012-01-01', fileName: 'Drug-GVP3_0.pdf', requirements: [requirement] }
+// Published, not current, and no compliance check used it (the database's used_by_checks): it can be deleted.
+const v30: GuidelineVersion = { id: 'gvp-3-0', version: '3.0', effectiveDate: '2012-01-01', fileName: 'Drug-GVP3_0.pdf', requirements: [requirement], usedByChecks: false }
+// Published, not current, and used by a compliance check.
 const v40: GuidelineVersion = {
   id: 'gvp-4-0', title: 'SFDA Guideline on Good Pharmacovigilance Practices (GVP)', version: '4.0', issuedDate: '2015-05-27',
-  effectiveDate: '2015-09-01', fileName: 'Drug-GVP4_0.pdf', addedAt: '2026-10-26T09:00:00Z', requirements: [requirement],
+  effectiveDate: '2015-09-01', fileName: 'Drug-GVP4_0.pdf', addedAt: '2026-10-26T09:00:00Z', requirements: [requirement], usedByChecks: true,
 }
 const v41: GuidelineVersion = {
   id: 'gvp-4-1', title: 'SFDA GVP Guideline', version: '4.1', effectiveDate: '2026-11-06', fileName: 'Drug-GVP4_1.pdf',
@@ -140,16 +144,20 @@ describe('Regulatory Requirements page', () => {
     expect(html.match(/aria-label="Delete [^"]+"/g)).toEqual(names.map((name) => `aria-label="Delete ${name}"`))
   })
 
-  it('lets only a version that was never current be deleted, in the danger style', () => {
+  it('lets a version that was never current, and an old one no compliance check used, be deleted, in the danger style', () => {
     const html = table(render())
-    const button = html.match(/<button type="button" aria-label="Delete SFDA GVP 5 v5\.0"[^>]*>/)![0]
-    expect(button).not.toContain('aria-disabled="')
-    expect(button).not.toContain('aria-describedby')
-    expect(button).toContain('text-status-rejected-fg')
-    expect(html).toMatch(/role="tooltip"[^>]*><span[^>]*>Delete SFDA GVP 5 v5\.0<\/span>/)
+    for (const name of ['SFDA GVP 5 v5.0', ' v3.0']) {
+      const escaped = name.replace(/[().]/g, '\\$&')
+      const button = html.match(new RegExp(`<button type="button" aria-label="Delete ${escaped}"[^>]*>`))
+      expect(button, name).not.toBeNull()
+      expect(button![0]).not.toContain('aria-disabled="')
+      expect(button![0]).not.toContain('aria-describedby')
+      expect(button![0]).toContain('text-status-rejected-fg')
+      expect(html).toMatch(new RegExp(`role="tooltip"[^>]*><span[^>]*>Delete ${escaped}</span>`))
+    }
   })
 
-  it('disables Delete on the database\'s current version and on earlier ones (as before), saying why in the tooltip, read after the name', () => {
+  it('disables Delete on the database\'s current version and on an old one a compliance check used, saying why in the tooltip, read after the name', () => {
     const html = table(render())
     const disabled = (name: string, reason: string) => {
       const escaped = name.replace(/[().]/g, '\\$&')
@@ -165,8 +173,7 @@ describe('Regulatory Requirements page', () => {
     }
     disabled('SFDA GVP Guideline v4.1', "The current version can't be deleted.")
     disabled('SFDA Guideline on Good Pharmacovigilance Practices (GVP) v4.0', "Versions that were used for compliance checks can't be deleted.")
-    disabled(' v3.0', "Versions that were used for compliance checks can't be deleted.")
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(3)
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(2)
   })
 
   it('keeps the reasons in the content file', () => {
@@ -190,6 +197,38 @@ describe('Regulatory Requirements page', () => {
     const html = renderToStaticMarkup(<MemoryRouter><RegulationDetailsPage /></MemoryRouter>)
     // The requirements count (a disclosure) stays here.
     expect([...html.matchAll(/<dt[^>]*>([^<]+)<\/dt>/g)].map((match) => match[1])).toEqual(fields.filter((field) => field !== 'File'))
+  })
+})
+
+describe('deleting a published version (delete_guideline_version)', () => {
+  it('is allowed for an old version no compliance check used', () => {
+    expect(deleteBlocker(v30, v41.id)).toBeUndefined()
+  })
+
+  it('is blocked for an old version a compliance check used, with the used message', () => {
+    expect(deleteBlocker(v40, v41.id)).toBe('used')
+    // Not known (not read from the database): counted as used, never guessed deletable.
+    expect(deleteBlocker({ ...v30, usedByChecks: undefined }, v41.id)).toBe('used')
+  })
+
+  it('is blocked for the current version, with the current message, even when no check used it', () => {
+    expect(deleteBlocker({ ...v41, usedByChecks: false }, v41.id)).toBe('current')
+  })
+
+  it('keeps an added version deletable, as before', () => {
+    expect(deleteBlocker(v50, v41.id)).toBeUndefined()
+  })
+
+  it('shows the database\'s refusals in the dialog with the same messages as the disabled Delete', () => {
+    const refusal = (hint?: string, code?: string) => deleteRefusal(guidelineError({ message: 'x', hint, code }).reason)
+    expect(refusal('current', '23514')).toBe('current')
+    expect(refusal('used', '23514')).toBe('used')
+    expect(refusal(undefined, '42501')).toBe('permission')
+    expect(refusal(undefined, 'P0002')).toBe('failed')
+    expect(deleteRefusal(undefined)).toBe('failed')
+    // Each one has its text: the disabled Delete's for 'current' and 'used', the dialog's for the others.
+    const { deleteBlocked, deleteDialog } = adminEn.regulations
+    expect([deleteBlocked.current, deleteBlocked.used, deleteDialog.permission, deleteDialog.failed].every(Boolean)).toBe(true)
   })
 })
 

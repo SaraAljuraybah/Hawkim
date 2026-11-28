@@ -11,7 +11,7 @@ import { IconButton } from '../../components/ui/IconButton'
 import { adminEn } from '../../content/admin.en'
 import type { GuidelineVersion } from '../../data/mock/types'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { newestVersion, versionInProgress } from '../../lib/guidelines'
+import { deleteBlocker, deleteRefusal, newestVersion, versionInProgress } from '../../lib/guidelines'
 import { adminRegulationEditPath, adminRegulationPath } from '../../lib/routes'
 import { GuidelineError } from '../../services/guidelines'
 import { useGuidelines } from '../../state/guidelinesContext'
@@ -29,7 +29,7 @@ export interface AdminRegulationsLocationState {
 /**
  * SFDA Regulatory Requirements ("/admin/regulations", PBI 20): the Current Version card, every version in a Version History table (newest first by
  * when it was added, the versions admins added included) with View and Edit, Delete for a version
- * that was never current, and "Add new version".
+ * that isn't current and that no compliance check used, and "Add new version".
  * Here the newest version shows as current (display only, `newestVersion`); Delete follows the
  * database's current version, like compliance checks and every other page.
  */
@@ -57,7 +57,7 @@ export function AdminRegulationsPage() {
   const actions = (version: GuidelineVersion) => ({
     preview: <IconButton label={text.actions.view.replace('{name}', label(version))} icon={Eye} onClick={() => navigate(adminRegulationPath(version.id))} />,
     edit: <IconButton label={text.actions.edit.replace('{name}', label(version))} icon={Pencil} onClick={() => navigate(adminRegulationEditPath(version.id))} />,
-    // Only a version that was never current can be deleted; on the others Delete is disabled, saying why.
+    // Not the current version, nor one a compliance check used: there Delete is disabled, saying why.
     delete: (
       <IconButton
         label={text.actions.delete.replace('{name}', label(version))}
@@ -65,7 +65,7 @@ export function AdminRegulationsPage() {
         danger
         disabledReason={deleteBlocked(version)}
         onClick={(event) => {
-          if (!version.neverCurrent) return
+          if (deleteBlocked(version)) return
           deleteTrigger.current = event.currentTarget
           setRefusal('')
           setDeleting(version)
@@ -74,15 +74,21 @@ export function AdminRegulationsPage() {
     ),
   })
 
-  /** Why a version can't be deleted: it is current in the database, or was current before (and so used for checks). */
+  /** Why a version can't be deleted, in Delete's tooltip (deleteBlocker): it is current in the database, or a compliance check used it. */
   function deleteBlocked(version: GuidelineVersion): string | undefined {
-    if (version.neverCurrent) return undefined
-    return version.id === current?.id ? text.deleteBlocked.current : text.deleteBlocked.used
+    const blocker = deleteBlocker(version, current?.id)
+    return blocker && text.deleteBlocked[blocker]
+  }
+
+  /** Why the database refused, in the dialog: the same reasons as the disabled Delete, no permission, or anything else. */
+  function refusalOf(error: unknown): string {
+    const reason = deleteRefusal(error instanceof GuidelineError ? error.reason : undefined)
+    return reason === 'current' || reason === 'used' ? text.deleteBlocked[reason] : text.deleteDialog[reason]
   }
 
   /** Deletes it in the database; if that fails, the dialog opens again with the reason. */
   async function confirmDelete() {
-    if (!deleting?.neverCurrent) return
+    if (!deleting) return
     const version = deleting
     const name = label(version)
     setDeleting(undefined)
@@ -90,8 +96,7 @@ export function AdminRegulationsPage() {
     try {
       outcome = await deleteVersion(version.id)
     } catch (error) {
-      const permission = error instanceof GuidelineError && error.reason === 'permission'
-      setRefusal(permission ? text.deleteDialog.permission : text.deleteDialog.failed)
+      setRefusal(refusalOf(error))
       setDeleting(version)
       return
     }

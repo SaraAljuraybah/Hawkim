@@ -504,7 +504,7 @@ export const adminEn: AdminContent = {
     /** "{title} v{version}", e.g. in button names and notices. */
     versionLabel: '{title} v{version}',
     actions: { view: 'View {name}', edit: 'Edit {name}', delete: 'Delete {name}' },
-    /** Why Delete is disabled, in its tooltip: on the current version, and on versions that were current before. */
+    /** Why Delete is disabled, in its tooltip (and why the database refused it, in the dialog): the current version, and versions a compliance check used. */
     deleteBlocked: {
       current: "The current version can't be deleted.",
       used: "Versions that were used for compliance checks can't be deleted.",

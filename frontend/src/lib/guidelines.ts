@@ -49,6 +49,23 @@ export function versionInProgress(allVersions: GuidelineVersion[]): GuidelineVer
   return allVersions.find((version) => version.neverCurrent && (version.processing?.status === 'waiting' || version.processing?.status === 'processing'))
 }
 
+/**
+ * Why a version can't be deleted, if it can't: the database's current version ('current': deleting it
+ * would make an older one current), or a published version a compliance check used ('used', as the
+ * database's used_by_checks says; unknown counts as used). An added version (never current) can be;
+ * delete_guideline_version (20261129120000) enforces the same rules for a published one.
+ */
+export function deleteBlocker(version: GuidelineVersion, currentId: string | undefined): 'current' | 'used' | undefined {
+  if (version.neverCurrent) return undefined
+  if (version.id === currentId) return 'current'
+  return version.usedByChecks === false ? undefined : 'used'
+}
+
+/** Why deleting was refused, for the dialog: the database's 'current' or 'used', no permission, or anything else. */
+export function deleteRefusal(reason: string | undefined): 'current' | 'used' | 'permission' | 'failed' {
+  return reason === 'current' || reason === 'used' || reason === 'permission' ? reason : 'failed'
+}
+
 /** A web link starting with https://, with a host (e.g. https://www.sfda.gov.sa/...). */
 export function isHttpsLink(value: string): boolean {
   if (!value.startsWith('https://')) return false

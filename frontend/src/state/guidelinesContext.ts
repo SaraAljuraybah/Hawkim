@@ -42,8 +42,10 @@ export interface GuidelinesStore {
    */
   updateVersion: (id: string, input: GuidelineEditInput, file?: File) => Promise<void>
   /**
-   * Deletes a version that was never current, and its file: 'deleted', or 'cancelled' when it was
-   * being processed (the compliance service stops and deletes it). Throws a GuidelineError.
+   * Deletes a version and its files: an added one (never current) 'deleted', or 'cancelled' when it was
+   * being processed (the compliance service stops and deletes it); a published one that isn't current
+   * and that no compliance check used, 'deleted'. Throws a GuidelineError ('current' and 'used' for a
+   * published one the database refuses).
    */
   deleteVersion: (id: string) => Promise<'deleted' | 'cancelled'>
   /** Processes an added version again after processing failed. Throws a GuidelineError. */

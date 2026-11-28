@@ -1600,7 +1600,7 @@ export interface AdminRegulationsContent {
   versionLabel: string
   /** Accessible names and tooltips of each row's icon buttons. */
   actions: { view: string; edit: string; delete: string }
-  /** Why Delete is disabled (its tooltip, and read after its name): the current version, or one that was current before. */
+  /** Why Delete is disabled (its tooltip, and read after its name), and why the database refused it (in the dialog): the current version, or one a compliance check used. */
   deleteBlocked: { current: string; used: string }
   updated: string
   deleted: string

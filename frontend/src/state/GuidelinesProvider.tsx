@@ -8,10 +8,12 @@ import {
   attachGuidelineFile,
   createGuidelineVersion,
   deleteAddedGuidelineVersion,
+  deletePublishedGuidelineVersion,
   fetchAddedGuidelineVersions,
   makeGuidelineCurrent,
   retryGuidelineProcessing,
   removeGuidelineFile,
+  removeGuidelineIndex,
   updateAddedGuidelineVersion,
   updatePublishedGuidelineVersion,
   uploadGuidelineFile,
@@ -164,6 +166,13 @@ export function GuidelinesProvider({ children }: { children: ReactNode }) {
   const deleteVersion = useCallback<GuidelinesStore['deleteVersion']>(async (id) => {
     let outcome: 'deleted' | 'cancelled' = 'deleted'
     await thenReload(async () => {
+      // A published version (one that was current, or is): with its requirements, PDF and index.
+      if (publishedRef.current.some((item) => item.id === id)) {
+        const files = await deletePublishedGuidelineVersion(id)
+        if (files.storagePath) await removeGuidelineFile(files.storagePath)
+        if (files.indexPath) await removeGuidelineIndex(files.indexPath)
+        return
+      }
       const result = await deleteAddedGuidelineVersion(id)
       outcome = result.outcome
       // A cancelled version's file is deleted by the compliance service, after it stops.
