@@ -102,18 +102,17 @@ function SopDirectory({ activeDepartment, admin = false }: { activeDepartment: D
   // doesn't narrow it.
   const authorized = useMemo(() => directorySopsFor(listSops, user), [listSops, user])
   // The Filter (Division and Department chips, as on Organizational Structure). The System Admin's offers every
-  // active division and department; everyone else's only the departments they can see SOPs from (and those
-  // departments' divisions), so no choice leads to an empty list. Choices that no longer exist (an old link) are dropped.
+  // active division and department; everyone else's their home department (whose published SOPs belong here, even
+  // before there are any) and the departments they can see SOPs from, with those departments' divisions. A choice
+  // with no SOPs shows the "no SOPs match" message. Choices that no longer exist (an old link) are dropped.
   const filterData = useMemo(() => {
     if (admin) return filterDepartmentsFrom(departments)
-    const withSops = new Set(authorized.map((sop) => sop.departmentId))
-    return filterDepartmentsFrom(departments.filter((department) => withSops.has(department.id)))
-  }, [admin, departments, authorized])
+    const offered = new Set([user.departmentId, ...authorized.map((sop) => sop.departmentId)])
+    return filterDepartmentsFrom(departments.filter((department) => offered.has(department.id)))
+  }, [admin, departments, authorized, user.departmentId])
   // The Department chips follow the selected divisions; a selected department no longer offered is dropped.
   const { divisionChoices, divisions: filterDivisions, groups: departmentGroups, departments: filterDepartments } = useMemo(
     () => filterSelection(filterData, urlDivisions, urlDepartments), [filterData, urlDivisions, urlDepartments])
-  // An employee with no division or department to choose from gets no Filter (rather than an empty panel).
-  const showFilter = admin || divisionChoices.length > 0
   // The sort order isn't a filter: it doesn't show Clear Filters and isn't reset by it.
   const hasFilters = query.length > 0 || filterDivisions.length > 0 || filterDepartments.length > 0
   // Clear Filters: for the search and the filters; the admin's also for a sort other than the default.
@@ -201,7 +200,7 @@ function SopDirectory({ activeDepartment, admin = false }: { activeDepartment: D
             endAdornment={<Search aria-hidden="true" className="mr-2 size-4 text-text-gray" />}
           />
           {/* The Filter field of every list page; its panel lines up with this row's right edge (from lg). */}
-          {showFilter && <FilterPopover className="relative min-w-0 lg:static" label={filtersEn.label} allLabel={filtersEn.all}
+          <FilterPopover className="relative min-w-0 lg:static" label={filtersEn.label} allLabel={filtersEn.all}
               title={filtersEn.title} clearLabel={filtersEn.clearAll} onClear={clearDivisionsAndDepartments}
               sections={[
                 { id: 'division', legend: filtersEn.division.legend, options: divisionChoices, value: filterDivisions, onChange: setDivisions,
@@ -209,11 +208,9 @@ function SopDirectory({ activeDepartment, admin = false }: { activeDepartment: D
                 { id: 'department', legend: filtersEn.department.legend, value: filterDepartments, onChange: setDepartments,
                   emptyText: filtersEn.department.empty, summary: filtersEn.department.count, scrollable: true,
                   groups: departmentGroups },
-              ]} />}
+              ]} />
           <SelectField
             name="sopSort"
-            // Without the Filter, Sort keeps its column, as on the pages that have no filter.
-            className={showFilter ? '' : 'lg:col-start-3'}
             label={content.filters.sortLabel}
             value={sort}
             onChange={(event) => setSort(event.target.value as MySopSort)}

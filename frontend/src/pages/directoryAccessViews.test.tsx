@@ -130,11 +130,11 @@ describe('directory selection never changes authoring or membership context', ()
     expect(departmentOnly).toContain('home-published')
     expect(departmentOnly).not.toContain('foreign-reviewed')
     expect(departmentOnly).toContain('>1 SOP<')
-    // Home Department has no SOP in their directory now: no longer offered (it would only lead to an empty list).
+    // Home Department has no SOP in their directory now: still offered (its published SOPs belong here),
+    // and choosing it says no SOPs match.
     fixture.sops = [{ ...sop('foreign-reviewed', 'other', 'published'), reviewers: [{ userId: 'visitor', decision: 'completed' }] }]
-    const without = render(<SopsPage />)
-    expect(without).not.toContain('Home Division')
-    expect(without).not.toMatch(/<span class="min-w-0 break-words">Home Department</)
+    expect(render(<SopsPage />)).toContain('Home Division')
+    expect(render(<SopsPage />, '/test?dept=home')).toContain('>0 SOPs<')
   })
 
   it('shows the empty state directly on the page background: icon and text centered, no box', () => {
@@ -284,22 +284,22 @@ describe('the SOP Directory Filter for an employee', () => {
     expect(chips(render(<SopsPage />))).toEqual(['Foreign Division', 'Home Division', 'Foreign Directory', 'Home Department'])
   })
 
-  it('shows no Filter while they can see no SOP (nothing to choose), keeping Search and Sort in their columns', () => {
+  it('shows the Filter while they can see no SOP, offering their home division and department', () => {
     fixture.sops = [sop('foreign-published', 'other', 'published')]
     const html = render(<SopsPage />)
-    expect(chips(html)).toEqual([])
-    expect(html).not.toContain('>Filter</label>')
-    expect(html).not.toContain('No divisions yet.')
-    expect(html).not.toContain('No departments yet.')
-    expect(html).toContain('name="sopSearch"')
-    expect(html).toMatch(/<div class="lg:col-start-3"><label[^>]*>Sort By<\/label>/)
+    expect(html).toContain('>Filter</label>')
+    expect(html.indexOf('Search SOPs')).toBeLessThan(html.indexOf('>Filter</label>'))
+    expect(html.indexOf('>Filter</label>')).toBeLessThan(html.indexOf('Sort By'))
+    expect(html).not.toContain('lg:col-start-3')
+    expect(chips(html)).toEqual(['Home Division', 'Home Department'])
   })
 
-  it('shows the Filter, with Sort in its usual place, once there is something to choose', () => {
-    fixture.sops = [sop('home-published', 'home', 'published')]
-    const html = render(<SopsPage />)
-    expect(html).toContain('>Filter</label>')
-    expect(html).not.toContain('lg:col-start-3')
+  it('says no SOPs match, with Clear Filters, when a filter is chosen on an empty directory', () => {
+    fixture.sops = []
+    const html = render(<SopsPage />, '/test?division=home-division')
+    expect(html).toContain('>0 SOPs<')
+    expect(html).not.toContain('No published SOPs yet.')
+    expect(html).toContain('>Clear Filters<')
   })
 
   it('ignores a division from an old link that is no longer offered, instead of showing an empty list', () => {
