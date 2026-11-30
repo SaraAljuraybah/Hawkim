@@ -1,5 +1,6 @@
 import { Button } from '../ui/Button'
 import { RequirementsTable } from '../ui/RequirementsTable'
+import { withoutContextLabel } from '../compliance/findingDetails'
 import { adminEn } from '../../content/admin.en'
 import type { GuidelineVersion } from '../../data/mock/types'
 
@@ -28,6 +29,8 @@ export function GuidelineRequirements({
   loading?: { state: 'loading' | 'failed'; onRetry: () => void }
 }) {
   const text = adminEn.regulationDetails.requirements
+  // As in the compliance report: without the compliance service's "[Context: …]" label.
+  const requirements = version.requirements.map((requirement) => ({ ...requirement, summary: withoutContextLabel(requirement.summary) }))
   if (loading) {
     return (
       <section id={id} aria-labelledby={titleId} hidden={hidden} className={className}>
@@ -50,7 +53,7 @@ export function GuidelineRequirements({
       <Heading id={titleId} className={Heading === 'h2' ? 'text-lg' : 'text-base'}>
         {text.title}
       </Heading>
-      <RequirementsTable requirements={version.requirements} labels={text} className="mt-3" />
+      <RequirementsTable requirements={requirements} labels={text} className="mt-3" />
     </section>
   )
 }
