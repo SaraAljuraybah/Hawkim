@@ -7,6 +7,11 @@ The browser calls this function (with the signed-in user's token) to:
 - `{ "action": "delete-version", "sopId", "version" }`: the main author or uploader deletes one
   version (`public.delete_sop_version`; the row is only marked deleted), then its file is removed.
 
+Deleting an SOP that is in review (`20261202120000_withdraw_review_requests_on_sop_delete.sql`) first
+withdraws its pending and accepted review requests: each is kept in `withdrawn_review_requests` with the
+justification, and the reviewer sees it in the notifications bell (`my_closed_review_requests`). The
+function itself didn't change for this.
+
 The database functions check every rule and can only be called by `service_role`, so the browser
 can't change rows without the files going too. If removing a file fails after the rows changed,
 the function logs it and still reports success (nobody can open a file without its version).
