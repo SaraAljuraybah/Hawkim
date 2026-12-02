@@ -2140,9 +2140,10 @@ export interface RequestHawkimContent {
     /** Both the address and the Google Maps link are empty (after Send Request). */
     addressGroup: string
     tooLong: string
-    tooManyRequests: string
-    /** On the Organization field after Send Request: a pending or accepted request has this name. */
+    /** On the Organization field after Send Request: an earlier request (whatever its status) has this name. */
     organizationTaken: string
+    /** On the Email field after Send Request: an earlier request (whatever its status) has this email. */
+    emailTaken: string
     notConnected: string
     failed: string
   }

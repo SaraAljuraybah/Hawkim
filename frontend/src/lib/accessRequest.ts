@@ -82,11 +82,13 @@ export function liveProblem(field: RequestField, values: RequestValues): FieldPr
 }
 
 /**
- * A refused Send Request that belongs to one field: its error shows there and focus moves to it (the
- * organization name is already taken). Other refusals are shown above the form.
+ * A refused Send Request that belongs to one field: its error shows there and focus moves to it (an
+ * earlier request already has this organization name or this email). Other refusals are shown above the form.
  */
-export function failureField(reason: string): { field: RequestField; error: 'organizationTaken' } | undefined {
-  return reason === 'organization-taken' ? { field: 'organization', error: 'organizationTaken' } : undefined
+export function failureField(reason: string): { field: RequestField; error: 'organizationTaken' | 'emailTaken' } | undefined {
+  if (reason === 'organization-taken') return { field: 'organization', error: 'organizationTaken' }
+  if (reason === 'email-taken') return { field: 'email', error: 'emailTaken' }
+  return undefined
 }
 
 /**

@@ -110,7 +110,7 @@ export function RequestHawkimPage() {
       setSent(true)
       return
     }
-    // Refused because of one field (the organization name is taken): its error, and focus there.
+    // Refused because of one field (the organization name or the email is taken): its error, and focus there.
     const onField = failureField(result.reason)
     if (onField) {
       flushSync(() => setErrors((current) => ({ ...current, [onField.field]: content.errors[onField.error] })))
@@ -119,8 +119,8 @@ export function RequestHawkimPage() {
     }
     const messages: Record<SubmitFailure, string> = {
       invalid: content.errors.failed,
-      'too-many-requests': content.errors.tooManyRequests,
       'organization-taken': content.errors.organizationTaken,
+      'email-taken': content.errors.emailTaken,
       'not-connected': content.errors.notConnected,
       failed: content.errors.failed,
     }

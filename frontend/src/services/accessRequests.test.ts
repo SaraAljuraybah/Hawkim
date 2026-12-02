@@ -40,11 +40,21 @@ describe('sending Request Hawkim', () => {
     expect(requestHawkimEn.errors.organizationTaken).toBe('An organization with this name already exists.')
   })
 
+  it('tells when a request with this email already exists (409 email_taken)', async () => {
+    refused(409, 'email_taken')
+    expect(await submitAccessRequest(values)).toEqual({ ok: false, reason: 'email-taken' })
+    expect(requestHawkimEn.errors.emailTaken).toBe('A request with this email already exists.')
+  })
+
+  it('no longer has a "too many requests" refusal (one request per email replaces the daily limit)', async () => {
+    refused(429, 'too_many_requests')
+    expect(await submitAccessRequest(values)).toEqual({ ok: false, reason: 'failed' })
+    expect(Object.keys(requestHawkimEn.errors)).not.toContain('tooManyRequests')
+  })
+
   it('keeps the other refusals as they were', async () => {
     refused(400, 'invalid')
     expect(await submitAccessRequest(values)).toEqual({ ok: false, reason: 'invalid' })
-    refused(429, 'too_many_requests')
-    expect(await submitAccessRequest(values)).toEqual({ ok: false, reason: 'too-many-requests' })
     refused(500, 'failed')
     expect(await submitAccessRequest(values)).toEqual({ ok: false, reason: 'failed' })
     invoke.mockResolvedValue({ data: null, error: new FunctionsFetchError('offline') })

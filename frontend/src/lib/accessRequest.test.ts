@@ -99,8 +99,12 @@ describe('a refused Send Request', () => {
     expect(failureField('organization-taken')).toEqual({ field: 'organization', error: 'organizationTaken' })
   })
 
+  it('puts "email taken" on the Email field (focus moves there)', () => {
+    expect(failureField('email-taken')).toEqual({ field: 'email', error: 'emailTaken' })
+  })
+
   it('leaves every other refusal above the form', () => {
-    for (const reason of ['invalid', 'too-many-requests', 'not-connected', 'failed']) expect(failureField(reason), reason).toBeUndefined()
+    for (const reason of ['invalid', 'not-connected', 'failed']) expect(failureField(reason), reason).toBeUndefined()
   })
 })
 
