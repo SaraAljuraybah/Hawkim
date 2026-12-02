@@ -46,6 +46,7 @@ export const mySopsEn: MySopsContent = {
     buttonLabel: 'Delete {title}',
     title: 'Delete {title}',
     warning: "This permanently deletes the SOP with all its versions and files, reviews, comments and history. This can't be undone.",
+    inReviewWarning: "This SOP is in review. Deleting it withdraws every pending and accepted review request, and the reviewers will see your justification. The SOP is permanently deleted with all its versions and files, reviews, comments and history. This can't be undone.",
     justificationLabel: 'Justification',
     justificationRequired: 'Enter a justification for deleting this SOP.',
     cancel: 'Cancel',

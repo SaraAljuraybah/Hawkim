@@ -257,8 +257,11 @@ export interface ClosedReviewRequest {
   sopTitle: string
   version: string
   status: InternalReviewDecision
+  /** A decline or removal reason; for a request withdrawn because the SOP was deleted, the author's justification. */
   reason?: string
   closedAt: string
+  /** Withdrawn because the main author deleted the SOP while it was in review. */
+  sopDeleted?: boolean
 }
 
 /** Shared integration boundary: external routing can consume completed internal rounds. */

@@ -141,7 +141,7 @@ function NotificationsBellPanel({ onOpenLink }: { onOpenLink: (link: string) => 
     switch (item.type) {
       case 'internal-review-completed': return fill(t.internalReviewCompleted)
       case 'review-declined': return fill(t.reviewDeclined)
-      case 'review-withdrawn': return fill(item.forReviewer ? t.reviewWithdrawn.reviewer : t.reviewWithdrawn.author)
+      case 'review-withdrawn': return fill(item.sopDeleted ? t.reviewWithdrawn.sopDeleted : item.forReviewer ? t.reviewWithdrawn.reviewer : t.reviewWithdrawn.author)
       case 'review-expired': return fill(item.forReviewer ? t.reviewExpired.reviewer : t.reviewExpired.author)
       case 'reviewer-removed': return fill(item.forReviewer ? t.reviewerRemovedClosed : t.reviewerRemoved)
       case 'review-completed': return fill(t.reviewCompleted)

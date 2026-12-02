@@ -101,10 +101,14 @@ export async function respondToComments(sopId: string, text: string, requestId?:
 
 /** The signed-in reviewer's own closed requests on SOPs they can no longer read. */
 export async function fetchClosedReviewRequests(): Promise<ClosedReviewRequest[]> {
-  const rows = await call('my_closed_review_requests', {}) as { request_id: string; sop_title: string; version: number; status: InternalReviewDecision; reason: string | null; closed_at: string }[] | null
+  const rows = await call('my_closed_review_requests', {}) as {
+    request_id: string; sop_title: string; version: number; status: InternalReviewDecision; reason: string | null; closed_at: string
+    /** Missing before 20261202120000_withdraw_review_requests_on_sop_delete.sql. */
+    sop_deleted?: boolean | null
+  }[] | null
   return (rows ?? []).map((row) => ({
     id: row.request_id, sopTitle: row.sop_title, version: String(row.version), status: row.status,
-    closedAt: row.closed_at, ...(row.reason ? { reason: row.reason } : {}),
+    closedAt: row.closed_at, ...(row.reason ? { reason: row.reason } : {}), ...(row.sop_deleted ? { sopDeleted: true } : {}),
   }))
 }
 

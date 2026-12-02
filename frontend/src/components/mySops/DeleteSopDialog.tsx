@@ -10,6 +10,8 @@ interface DeleteSopDialogProps {
   /** The SOP's title (the dialog's title). */
   title: string
   content: MySopsContent['deleteSop']
+  /** The SOP is in review: the warning says its review requests are withdrawn, with the justification. */
+  inReview?: boolean
   /** Deletes the SOP with the trimmed justification; throws when refused. */
   onConfirm: (reason: string) => Promise<void>
   /** Called whenever the dialog closes (cancelled, or after the delete). */
@@ -17,11 +19,12 @@ interface DeleteSopDialogProps {
 }
 
 /**
- * The main author confirms permanently deleting an SOP, with a required justification.
+ * The main author confirms permanently deleting an SOP, with a required justification. For an SOP in
+ * review, the database withdraws its review requests first and the reviewers see the justification.
  * Focus starts on the Justification field; while deleting, the dialog can't be closed or
  * submitted again. A refusal is shown in the dialog and the SOP stays.
  */
-export function DeleteSopDialog({ title, content, onConfirm, onClose }: DeleteSopDialogProps) {
+export function DeleteSopDialog({ title, content, inReview = false, onConfirm, onClose }: DeleteSopDialogProps) {
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState('')
   const [error, setError] = useState('')
@@ -46,7 +49,7 @@ export function DeleteSopDialog({ title, content, onConfirm, onClose }: DeleteSo
     <FormDialog
       open
       title={content.title.replace('{title}', title)}
-      description={content.warning}
+      description={inReview ? content.inReviewWarning : content.warning}
       confirmLabel={content.confirm}
       cancelLabel={content.cancel}
       confirmVariant="danger"

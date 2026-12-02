@@ -681,6 +681,8 @@ export interface MySopsContent {
     /** Dialog title: '{title}'. */
     title: string
     warning: string
+    /** The warning for an SOP in review: its review requests are withdrawn and the reviewers see the justification. */
+    inReviewWarning: string
     justificationLabel: string
     justificationRequired: string
     cancel: string
@@ -1344,7 +1346,8 @@ export interface NotificationsContent {
     internalReviewCompleted: string
     /** Internal review requests ({name}: the reviewer, or the author for a removal). */
     reviewDeclined: string
-    reviewWithdrawn: { author: string; reviewer: string }
+    /** sopDeleted: to the reviewer, when the main author deleted the SOP in review; {reason} is the justification. */
+    reviewWithdrawn: { author: string; reviewer: string; sopDeleted: string }
     reviewExpired: { author: string; reviewer: string }
     reviewerRemoved: string
     /** To a reviewer who can no longer read the SOP, so no name is shown. */

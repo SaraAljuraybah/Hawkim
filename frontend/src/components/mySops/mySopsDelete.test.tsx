@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { mySopsEn } from '../../content/mySops.en'
 import type { Sop } from '../../data/mock/types'
-import { deleteErrorText, SopDeleteError } from '../../lib/mySops'
+import { canDeleteSop, deleteErrorText, SopDeleteError } from '../../lib/mySops'
 import type { SopStatus } from '../../types/status'
 import { AuthoredSopGrid } from './AuthoredSopGrid'
 import { AuthoredSopList } from './AuthoredSopList'
@@ -114,9 +114,43 @@ describe('the list view columns', () => {
   })
 })
 
+describe('which SOPs the main author may delete (the database checks it again)', () => {
+  it('allows a draft and an SOP in review', () => {
+    expect(canDeleteSop(sop('a', 'draft'), 'me')).toBe(true)
+    expect(canDeleteSop(sop('b', 'in-review'), 'me')).toBe(true)
+  })
+
+  it('refuses an approved SOP, and leaves a published one as it was (not deletable)', () => {
+    expect(canDeleteSop(sop('c', 'approved'), 'me')).toBe(false)
+    expect(canDeleteSop(sop('d', 'published'), 'me')).toBe(false)
+  })
+
+  it('refuses a co-author, in review too', () => {
+    expect(canDeleteSop(sop('e', 'in-review', 'other'), 'me')).toBe(false)
+  })
+})
+
 describe('the Delete SOP dialog', () => {
-  const dialog = (onConfirm = vi.fn(async () => {})) =>
-    renderToStaticMarkup(<DeleteSopDialog title="Backup procedure" content={mySopsEn.deleteSop} onConfirm={onConfirm} onClose={() => {}} />)
+  const dialog = (onConfirm = vi.fn(async () => {}), inReview = false) =>
+    renderToStaticMarkup(<DeleteSopDialog title="Backup procedure" content={mySopsEn.deleteSop} inReview={inReview} onConfirm={onConfirm} onClose={() => {}} />)
+
+  it('warns, for an SOP in review, that its review requests are withdrawn and the reviewers see the justification', () => {
+    const markup = dialog(vi.fn(async () => {}), true)
+    expect(markup).toContain('Deleting it withdraws every pending and accepted review request, and the reviewers will see your justification.')
+    expect(dialog()).not.toContain('withdraws every pending')
+  })
+
+  it('asks for the same required justification in review', async () => {
+    const onConfirm = vi.fn(async () => {})
+    state.strings = ['   ']
+    dialog(onConfirm, true)
+    expect(await state.dialog!.onConfirm()).toBe(false)
+    expect(onConfirm).not.toHaveBeenCalled()
+    state.strings = ['  Replaced by SOP-014  ']
+    dialog(onConfirm, true)
+    expect(await state.dialog!.onConfirm()).not.toBe(false)
+    expect(onConfirm).toHaveBeenCalledWith('Replaced by SOP-014')
+  })
 
   it('names the SOP, warns that it is permanent and asks for a required justification', () => {
     const markup = dialog()

@@ -105,6 +105,17 @@ describe('the internal review in the database', () => {
     expect(rpc).toHaveBeenLastCalledWith('my_closed_review_requests', {})
   })
 
+  it('marks a request withdrawn because its SOP was deleted, with the justification as its reason', async () => {
+    rpc.mockResolvedValueOnce({ data: [
+      { request_id: 'uuid-gone', sop_title: 'Deleted', version: 1, status: 'withdrawn', reason: 'Replaced by SOP-014', closed_at: '2026-12-02T09:00:00Z', sop_deleted: true },
+      { request_id: 'uuid-kept', sop_title: 'Other', version: 3, status: 'expired', reason: null, closed_at: '2026-12-01T09:00:00Z', sop_deleted: false },
+    ], error: null })
+    await expect(fetchClosedReviewRequests()).resolves.toEqual([
+      { id: 'uuid-gone', sopTitle: 'Deleted', version: '1', status: 'withdrawn', reason: 'Replaced by SOP-014', closedAt: '2026-12-02T09:00:00Z', sopDeleted: true },
+      { id: 'uuid-kept', sopTitle: 'Other', version: '3', status: 'expired', closedAt: '2026-12-01T09:00:00Z' },
+    ])
+  })
+
   it('recognises a reviewer refused for their department by its hint', async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: 'Any wording', code: '23514', hint: HOME_REVIEWERS_FIRST_HINT } })
     await expect(submitReview('uuid-sop', { reviewerIds: ['uuid-reviewer'] })).rejects.toMatchObject({ reason: 'first-send' })

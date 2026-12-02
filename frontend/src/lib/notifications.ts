@@ -78,6 +78,8 @@ export interface AppNotification {
   reviewDurationDays?: number
   /** review-withdrawn and review-expired: whether the user is the reviewer whose request it was (otherwise the author). */
   forReviewer?: boolean
+  /** review-withdrawn: withdrawn because the main author deleted the SOP (`reason` is their justification). */
+  sopDeleted?: boolean
   /** review-expired: nobody has acted on it yet, so it stays unread however old it is. */
   unresolved?: boolean
   /** Request notifications. */
@@ -108,9 +110,13 @@ function isUnresolvedExpiry(sop: Sop, event: TimelineEvent): boolean {
   return sop.status === 'in-review' && round?.version === sop.version && request?.decision === 'expired' && latestAssignmentOf(round, request.userId) === request
 }
 
-/** An other-department reviewer who lost access: the SOP can't be read, so its timeline can't tell them. */
+/**
+ * A reviewer who lost access (an other-department reviewer), or whose request was withdrawn because the
+ * SOP was deleted: the SOP can't be read, so its timeline can't tell them.
+ */
 function fromClosedRequest(request: ClosedReviewRequest, userId: string): AppNotification[] {
   const base = { id: `closed:${request.id}:${userId}`, createdAt: request.closedAt, sopTitle: request.sopTitle, version: request.version, forReviewer: true, link: REVIEWS_PATH }
+  if (request.sopDeleted && request.status === 'withdrawn') return [{ ...base, type: 'review-withdrawn', sopDeleted: true, reason: request.reason }]
   if (request.status === 'expired') return [{ ...base, type: 'review-expired', unresolved: true }]
   if (request.status === 'removed') return [{ ...base, type: 'reviewer-removed', reason: request.reason }]
   return []

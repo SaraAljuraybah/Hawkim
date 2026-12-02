@@ -24,6 +24,7 @@ export const notificationsEn: NotificationsContent = {
     reviewWithdrawn: {
       author: '{name} did not respond in time, so the review request for {title} · v{version} was withdrawn',
       reviewer: 'Your review request for {title} · v{version} was withdrawn because it was not answered by the response due date',
+      sopDeleted: 'Your review request for {title} · v{version} was withdrawn because the SOP was deleted. Justification: {reason}',
     },
     reviewExpired: {
       author: '{name} did not respond in time, so the review request for {title} · v{version} expired',

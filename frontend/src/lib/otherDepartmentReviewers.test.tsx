@@ -11,6 +11,7 @@ import { reviewerLostAccess } from './reviewAccess'
 import { assignableReviewers } from './reviewFlow'
 import { visibleSops } from '../state/visibleSops'
 import { endOfRiyadhDay } from './riyadhWorkingDays'
+import { notificationsEn } from '../content/notifications.en'
 
 const fixture = vi.hoisted(() => ({
   departments: [
@@ -202,6 +203,21 @@ describe('losing access', () => {
     ])
     for (const item of notifications) expect(item.sopId).toBeUndefined()
     expect(isRead(notifications[1], new Set(), Date.now())).toBe(false)
+  })
+
+  it('tells a reviewer that their request was withdrawn because the SOP was deleted, with the justification', () => {
+    const closedRequests = [
+      { id: 'gone', sopTitle: 'Deleted SOP', version: '2', status: 'withdrawn' as const, reason: 'Replaced by SOP-014', closedAt: '2026-12-02T09:00:00Z', sopDeleted: true },
+      // A withdrawn request that isn't from a deleted SOP stays silent here (its SOP's timeline tells it).
+      { id: 'old', sopTitle: 'Old', version: '1', status: 'withdrawn' as const, closedAt: '2026-10-01T00:00:00Z' },
+    ]
+    const notifications = deriveNotifications('o1', { sops: [], requests: [], now: Date.now(), closedRequests })
+    expect(notifications).toEqual([
+      expect.objectContaining({ id: 'closed:gone:o1', type: 'review-withdrawn', sopDeleted: true, reason: 'Replaced by SOP-014', sopTitle: 'Deleted SOP', version: '2', forReviewer: true, link: '/reviews' }),
+    ])
+    expect(notifications[0].sopId).toBeUndefined()
+    expect(notificationsEn.texts.reviewWithdrawn.sopDeleted)
+      .toBe('Your review request for {title} · v{version} was withdrawn because the SOP was deleted. Justification: {reason}')
   })
 })
 

@@ -265,7 +265,7 @@ export function MySopsPage() {
       <Pagination page={page} count={pages} total={visibleSops.length} onChange={goToPage} content={paginationEn} className="mt-8" />
 
       {deleting && (
-        <DeleteSopDialog title={deleting.title} content={content.deleteSop} onConfirm={confirmDelete} onClose={closeDelete} />
+        <DeleteSopDialog title={deleting.title} content={content.deleteSop} inReview={deleting.status === 'in-review'} onConfirm={confirmDelete} onClose={closeDelete} />
       )}
     </>
   )
