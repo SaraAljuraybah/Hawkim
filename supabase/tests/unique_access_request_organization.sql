@@ -1,4 +1,6 @@
--- Tests for 20261110150000_unique_access_request_organization.sql. Only for a disposable LOCAL database
+-- Tests for 20261110150000_unique_access_request_organization.sql, with the rules of
+-- 20261202130000_one_access_request_per_organization_and_email.sql (a rejected name is taken too; no
+-- 3-per-day limit; see one_access_request_per_organization_and_email.sql). Only for a disposable LOCAL database
 -- with every migration applied; never the shared project. Everything is rolled back.
 begin;
 set local plpgsql.check_asserts = on;
@@ -38,7 +40,6 @@ values
 do $$
 declare
   first uuid;
-  later uuid;
   v_user uuid := 'a1000000-0000-4000-8000-000000000001';
 begin
   -- Existing duplicate rows don't block the migration (it is applied) and stay as they were.
@@ -55,35 +56,33 @@ begin
   perform pg_temp.taken(E'riyadh\tpharma', 'four@test.invalid');
   assert (select count(*) from public.access_requests where email in ('two@test.invalid', 'three@test.invalid', 'four@test.invalid')) = 0, 'nothing stored';
 
-  -- Against old rows too: pending and accepted names are taken; a rejected one can apply again.
+  -- Against old rows too: pending, accepted and (since 20261202130000) rejected names are taken.
   perform pg_temp.taken('uo old dup', 'five@test.invalid');
   perform pg_temp.taken('UO OLD ACCEPTED', 'six@test.invalid');
-  later := pg_temp.submit('uo old rejected', 'seven@test.invalid');
-  assert later is not null, 'rejected name reusable';
+  perform pg_temp.taken('uo old rejected', 'seven@test.invalid');
 
-  -- Rejecting a pending request frees its name (reject_access_request unchanged).
+  -- Rejecting a request no longer frees its name (since 20261202130000); a new name is accepted later on.
   perform public.reject_access_request(first, repeat('a', 64));
   assert (select status = 'rejected' from public.access_requests where id = first), 'rejected';
-  first := pg_temp.submit('riyadh pharma', 'eight@test.invalid');
-  assert first is not null, 'name free after rejection';
+  perform pg_temp.taken('riyadh pharma', 'eight@test.invalid');
+  first := pg_temp.submit('Riyadh Pharma Two', 'eight@test.invalid');
+  assert first is not null, 'a new name is stored';
 
   -- Accepting keeps the name taken (accept_access_request unchanged).
   insert into public.departments (id, name, initials, division_id) values ('uo-home', 'UO Home', 'UH', 'rnd');
   insert into auth.users (id) values (v_user);
   perform public.accept_access_request(first, repeat('a', 64), v_user, 'uo-home');
   assert (select status = 'accepted' and user_id = 'a1000000-0000-4000-8000-000000000001' from public.access_requests where id = first), 'accepted';
-  perform pg_temp.taken('Riyadh Pharma', 'nine@test.invalid');
+  perform pg_temp.taken('Riyadh Pharma Two', 'nine@test.invalid');
 
   -- The index on its own (as if two submissions came at the same moment): a second pending row for a
   -- new request's name can't be stored.
   perform pg_temp.expect_error($q$insert into public.access_requests (organization, contact_name, job_title, email, phone, approx_users, review_token_hash, review_expires_at)
-    values ('RIYADH PHARMA', 'X', 'Y', 'race@test.invalid', '+966500000000', 5, repeat('c', 64), now() + interval '14 days')$q$, '23505');
+    values ('RIYADH PHARMA TWO', 'X', 'Y', 'race@test.invalid', '+966500000000', 5, repeat('c', 64), now() + interval '14 days')$q$, '23505');
 
-  -- The 3-per-day limit per email address is unchanged (and checked first).
+  -- The 3-per-day limit is gone (20261202130000): one request per email replaces it.
   perform pg_temp.submit('UO Limit A', 'limit@test.invalid');
-  perform pg_temp.submit('UO Limit B', 'limit@test.invalid');
-  perform pg_temp.submit('UO Limit C', 'limit@test.invalid');
-  perform pg_temp.expect_error($q$select pg_temp.submit('UO Limit D', 'limit@test.invalid')$q$, 'P0001', 'too_many_requests');
+  perform pg_temp.expect_error($q$select pg_temp.submit('UO Limit B', 'limit@test.invalid')$q$, 'P0001', 'email_taken');
 
   -- Definitions: owner, grants, SECURITY DEFINER and search_path (13 parameters since
   -- 20261115120000_request_organization_details.sql).

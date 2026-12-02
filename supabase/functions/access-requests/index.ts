@@ -119,8 +119,9 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
       p_organization_description: f.organizationDescription,
     })
   } catch (e) {
-    if (e instanceof DbError && e.message === "too_many_requests") return fail(429, "too_many_requests")
+    // One request per organization name and one per email address, whatever its status.
     if (e instanceof DbError && e.message === "organization_taken") return fail(409, "organization_taken")
+    if (e instanceof DbError && e.message === "email_taken") return fail(409, "email_taken")
     // The database checks the organization's details again (validateForm checked them first).
     if (e instanceof DbError && e.message === "invalid_organization_details") return fail(400, "invalid")
     console.error("access-requests: submit failed:", e instanceof Error ? e.message : e)

@@ -75,7 +75,7 @@ Supabase project as the organization's own data.
 
 1. A visitor submits the form. The request is stored in **this project's** `access_requests`, and a
    review link with a random 32-byte token (only its SHA-256 is stored) is emailed to `REQUESTS_TO`
-   (default `requests@tryhawkim.com`). At most 3 requests per email in 24 hours.
+   (default `requests@tryhawkim.com`). One request per organization name and one per email, whatever its status.
 2. Whoever holds the review link can view, accept or reject. The link expires after 14 days and works
    once: a decided request can't be decided again (`lock_pending_access_request`, row lock).
 3. **Accept** creates the applicant's sign-in account and Admin profile **in this same project** and,

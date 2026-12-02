@@ -15,6 +15,10 @@ The public **Request Hawkim** form (`/request-hawkim`) and the Hawkim team's **r
    in any organization is refused (`409 email_in_use`): one account belongs to one organization.
    `ADMIN_DEPARTMENT` is no longer used.
 
+One request per organization and per email (`20261202130000`): a request is refused when any earlier
+request, whatever its status, has the same organization name (`409 organization_taken`) or the same
+contact email (`409 email_taken`). There is no longer a limit of 3 requests per email in 24 hours.
+
 ## Setup (once)
 
 1. Apply the migration (the database owner). Since `20261115120000_request_organization_details.sql`
