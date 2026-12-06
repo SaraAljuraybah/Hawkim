@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import serviceSource from './organizationAdmin.ts?raw'
 import { managementError } from './organizationAdmin'
-import { DuplicateNameError } from '../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError } from '../lib/duplicateNameError'
 
 // Reads the migrations as text: the latest definition of each function is the one the database runs.
 const migrations = import.meta.glob('../../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -28,17 +28,24 @@ describe('the duplicate-name refusals (23505) match between the database and the
   it.each([
     ['save_division', 'Division name already exists', 'division'],
     ['save_department', 'Department name or initials already exists', 'department'],
-  ] as const)('%s raises only %j, and the app recognises it as a duplicate %s name', (fn, message, entity) => {
+  ] as const)('%s raises %j, and the app recognises it as a duplicate %s name', (fn, message, entity) => {
     const { file, body } = latestDefinition(fn)
-    expect(uniqueViolations(body), file).toEqual([message])
+    expect(uniqueViolations(body), file).toContain(message)
     expect(serviceSource).toContain(`error.message === '${message}'`)
     const error = managementError({ code: '23505', message })
     expect(error).toBeInstanceOf(DuplicateNameError)
     expect((error as DuplicateNameError).entity).toBe(entity)
   })
 
+  it('save_division raises only the name and the email refusals (20261206160000), each recognised by the app', () => {
+    const { file, body } = latestDefinition('save_division')
+    expect(uniqueViolations(body), file).toEqual(['Division name already exists', 'Division email already exists'])
+    expect(serviceSource).toContain("error.message === 'Division email already exists'")
+    expect(managementError({ code: '23505', message: 'Division email already exists' })).toBeInstanceOf(DuplicateDivisionEmailError)
+  })
+
   it('reads the latest definitions (not an older migration)', () => {
-    expect(latestDefinition('save_division').file).toMatch(/20261119130000_division_department_email_description_required\.sql$/)
+    expect(latestDefinition('save_division').file).toMatch(/20261206160000_unique_division_email\.sql$/)
     expect(latestDefinition('save_department').file).toMatch(/20261124120000_departments_always_in_a_division\.sql$/)
   })
 })
