@@ -4,7 +4,7 @@ import { DivisionForm, DivisionPreview, EmailDetail } from './DivisionDialogs'
 import { DeleteDepartmentDialog } from './DeleteDepartmentDialog'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CopyButton } from '../ui/CopyButton'
-import { DuplicateNameError } from '../../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError } from '../../lib/duplicateNameError'
 const host = vi.hoisted(() => ({ states: [] as unknown[], index: 0, refs: [] as { current: unknown }[], refIndex: 0, save: vi.fn(), remove: vi.fn() }))
 vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(), useState: (initial: unknown) => {
   const index = host.index++
@@ -67,6 +67,41 @@ describe('division create and edit form', () => {
     expect(renderToStaticMarkup(render(component))).not.toContain('role="alert"')
     change(field(component, 'divisionName'), 'Safety Two')
     expect(nameField(component).error).toBeUndefined()
+  })
+  const emailUsed = 'This email is already used by another division.'
+  const emailField = (component: () => Element) => field(component, 'divisionEmail').props
+  it.each(['quality@test.invalid', 'QUALITY@Test.Invalid', '  quality@test.invalid  '])('refuses the email %j when another division uses it, under Email, before saving (PBI 14)', async (email) => {
+    const withEmails = [{ id: 'q', name: 'Quality and Compliance', email: 'quality@test.invalid' }, division]
+    const component = () => DivisionForm({ divisions: withEmails, onClose: vi.fn() }) as Element
+    render(component)
+    change(field(component, 'divisionName'), 'Pharmacy')
+    change(field(component, 'divisionEmail'), email)
+    change(field(component, 'divisionDescription'), 'Pharmacy work')
+    const [, emailFocus] = focusable()
+    await expect(confirm(render(component))).resolves.toBe(false)
+    expect(host.save).not.toHaveBeenCalled()
+    expect(emailField(component).error).toBe(emailUsed)
+    expect(emailFocus).toHaveBeenCalledOnce()
+  })
+  it('lets an edited division keep its own email', async () => {
+    const withEmails = [{ id: 'q', name: 'Quality and Compliance', email: 'quality@test.invalid' }, division]
+    const component = () => DivisionForm({ division: { ...division, email: ' SAFETY@test.invalid ' }, divisions: withEmails, onClose: vi.fn() }) as Element
+    await expect(confirm(render(component))).resolves.toBeUndefined()
+    expect(host.save).toHaveBeenCalledOnce()
+    expect(emailField(component).error).toBeUndefined()
+  })
+  it('shows the database refusal of a used email under Email, until the email changes', async () => {
+    host.save.mockRejectedValueOnce(new DuplicateDivisionEmailError())
+    const component = () => DivisionForm({ division, divisions: [], onClose: vi.fn() }) as Element
+    render(component)
+    const [, emailFocus] = focusable()
+    await expect(confirm(render(component))).resolves.toBe(false)
+    expect(emailField(component).error).toBe(emailUsed)
+    expect(nameField(component).error).toBeUndefined()
+    expect(emailFocus).toHaveBeenCalledOnce()
+    expect(renderToStaticMarkup(render(component))).not.toContain('role="alert"')
+    change(field(component, 'divisionEmail'), 'safety-two@test.invalid')
+    expect(emailField(component).error).toBeUndefined()
   })
   it('keeps any other refusal below the fields, not under Name', async () => {
     host.save.mockRejectedValueOnce(new Error('Someone else changed this record. Refresh the page and try again.'))

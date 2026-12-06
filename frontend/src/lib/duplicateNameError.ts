@@ -14,5 +14,16 @@ export class DuplicateNameError extends Error {
   }
 }
 
-/** The same name as saved and compared by the database: trimmed, ignoring case. */
+/**
+ * A division save refused because another active division of the organization already has this email
+ * (save_division / divisions_organization_email_unique, errcode 23505, 20261206160000). Shown under the Email field.
+ */
+export class DuplicateDivisionEmailError extends Error {
+  constructor() {
+    super(text.duplicateDivisionEmail)
+    this.name = 'DuplicateDivisionEmailError'
+  }
+}
+
+/** The same name (or email) as saved and compared by the database: trimmed, ignoring case. */
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()

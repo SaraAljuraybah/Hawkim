@@ -137,6 +137,16 @@ export function isDefaultDepartment(department: Pick<ManagedDepartment, 'system_
 }
 
 /**
+ * Whether another active division already uses this email, as save_division compares emails: ignoring case and
+ * leading or trailing spaces (the unique index divisions_organization_email_unique, 20261206160000). The division being
+ * edited (exceptId) doesn't count.
+ */
+export function divisionEmailTaken(divisions: readonly (Pick<DivisionRecord, 'id'> & { email?: string | null })[], email: string, exceptId?: string): boolean {
+  const key = email.trim().toLowerCase()
+  return !!key && divisions.some((division) => division.id !== exceptId && (division.email ?? '').trim().toLowerCase() === key)
+}
+
+/**
  * Whether another active division already has this name, as save_division compares names: ignoring case and
  * leading or trailing spaces (lower(btrim(name)), 20261119130000; the unique index divisions_organization_name_unique,
  * 20261124120000). The division being edited (exceptId) doesn't count, so it can keep its own name or change its case.

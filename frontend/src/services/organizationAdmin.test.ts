@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchManagement, managementError, ORGANIZATION_CHANGED, organizationEvents, saveDepartment, saveDivision } from './organizationAdmin'
-import { DuplicateNameError } from '../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError } from '../lib/duplicateNameError'
 
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }))
@@ -108,6 +108,21 @@ describe('fetchManagement (department email)', () => {
   it('refuses a snapshot whose department email is not text', async () => {
     rpc.mockResolvedValue({ data: { divisions: [], departments: [{ ...department, email: 42 }] }, error: null })
     await expect(fetchManagement()).rejects.toThrow()
+  })
+})
+
+describe('managementError (a division email already in use, PBI 14)', () => {
+  it.each([
+    ['save_division’s own refusal', { code: '23505', message: 'Division email already exists' }],
+    ['the unique index (a save that raced past the check)', { code: '23505', message: 'duplicate key value violates unique constraint "divisions_organization_email_unique"' }],
+  ])('names the clash for %s, for the Email field', (_, error) => {
+    const refused = managementError(error)
+    expect(refused).toBeInstanceOf(DuplicateDivisionEmailError)
+    expect(refused).not.toBeInstanceOf(DuplicateNameError)
+    expect(refused.message).toBe('This email is already used by another division.')
+  })
+  it('never treats the email message under another code as a clash', () => {
+    expect(managementError({ code: '23514', message: 'Division email already exists' })).not.toBeInstanceOf(DuplicateDivisionEmailError)
   })
 })
 
