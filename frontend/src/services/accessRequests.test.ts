@@ -46,6 +46,12 @@ describe('sending Request Hawkim', () => {
     expect(requestHawkimEn.errors.emailTaken).toBe('A request with this email already exists.')
   })
 
+  it('tells when the email already belongs to an account (409 email_registered)', async () => {
+    refused(409, 'email_registered')
+    expect(await submitAccessRequest(values)).toEqual({ ok: false, reason: 'email-registered' })
+    expect(requestHawkimEn.errors.emailRegistered).toBe('This email is already registered with an organization on Hawkim.')
+  })
+
   it('no longer has a "too many requests" refusal (one request per email replaces the daily limit)', async () => {
     refused(429, 'too_many_requests')
     expect(await submitAccessRequest(values)).toEqual({ ok: false, reason: 'failed' })

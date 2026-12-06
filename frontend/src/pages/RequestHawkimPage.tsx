@@ -121,6 +121,7 @@ export function RequestHawkimPage() {
       invalid: content.errors.failed,
       'organization-taken': content.errors.organizationTaken,
       'email-taken': content.errors.emailTaken,
+      'email-registered': content.errors.emailRegistered,
       'not-connected': content.errors.notConnected,
       failed: content.errors.failed,
     }

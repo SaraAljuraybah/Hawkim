@@ -102,10 +102,10 @@ begin
   update public.access_requests set status = 'rejected' where id = '9e000000-0000-4000-8000-0000000000a6';
   assert pg_temp.account_exists('9e000000-0000-4000-8000-0000000000a7'), 'profile shown, ignoring case';
   perform pg_temp.refused('9e000000-0000-4000-8000-0000000000a7', '9e000000-0000-4000-8000-000000000007');
-  -- Once that profile is deleted, nothing blocks it.
+  -- A deactivated profile still counts (20261206130000, tests/email_registered.sql).
   update public.profiles set deleted_at = now() where id = '9e000000-0000-4000-8000-000000000006';
-  assert not pg_temp.account_exists('9e000000-0000-4000-8000-0000000000a7'), 'deleted profile doesn''t count';
-  perform pg_temp.accept('9e000000-0000-4000-8000-0000000000a7', '9e000000-0000-4000-8000-000000000007');
+  assert pg_temp.account_exists('9e000000-0000-4000-8000-0000000000a7'), 'deactivated profile still counts';
+  perform pg_temp.refused('9e000000-0000-4000-8000-0000000000a7', '9e000000-0000-4000-8000-000000000007');
 end;
 $$;
 

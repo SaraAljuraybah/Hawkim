@@ -2144,6 +2144,8 @@ export interface RequestHawkimContent {
     organizationTaken: string
     /** On the Email field after Send Request: an earlier request (whatever its status) has this email. */
     emailTaken: string
+    /** On the Email field after Send Request: an account (any organization, deactivated included) has this email. */
+    emailRegistered: string
     notConnected: string
     failed: string
   }

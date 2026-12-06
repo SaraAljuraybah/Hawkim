@@ -44,8 +44,11 @@ async function call<T>(body: Record<string, unknown>): Promise<Result<T>> {
   return { ok: false, status: 0, error: error instanceof FunctionsFetchError ? 'not-connected' : 'failed' }
 }
 
-/** `organization-taken` / `email-taken`: an earlier request (whatever its status) already has this organization name / contact email. */
-export type SubmitFailure = 'invalid' | 'organization-taken' | 'email-taken' | 'not-connected' | 'failed'
+/**
+ * `organization-taken` / `email-taken`: an earlier request (whatever its status) already has this organization name / contact email.
+ * `email-registered`: the contact email already belongs to an account (any organization, deactivated included).
+ */
+export type SubmitFailure = 'invalid' | 'organization-taken' | 'email-taken' | 'email-registered' | 'not-connected' | 'failed'
 
 /** Sends the Request Hawkim form. `website` is a hidden field that only bots fill in. */
 export async function submitAccessRequest(values: RequestValues, website = ''): Promise<{ ok: true } | { ok: false; reason: SubmitFailure }> {
@@ -69,6 +72,7 @@ export async function submitAccessRequest(values: RequestValues, website = ''): 
   if (result.error === 'invalid') return { ok: false, reason: 'invalid' }
   if (result.error === 'organization_taken') return { ok: false, reason: 'organization-taken' }
   if (result.error === 'email_taken') return { ok: false, reason: 'email-taken' }
+  if (result.error === 'email_registered') return { ok: false, reason: 'email-registered' }
   return { ok: false, reason: result.error === 'not-connected' ? 'not-connected' : 'failed' }
 }
 

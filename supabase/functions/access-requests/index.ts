@@ -122,6 +122,8 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
     // One request per organization name and one per email address, whatever its status.
     if (e instanceof DbError && e.message === "organization_taken") return fail(409, "organization_taken")
     if (e instanceof DbError && e.message === "email_taken") return fail(409, "email_taken")
+    // 20261206130000: the email already belongs to an account (any organization, deactivated included).
+    if (e instanceof DbError && e.message === "email_registered") return fail(409, "email_registered")
     // The database checks the organization's details again (validateForm checked them first).
     if (e instanceof DbError && e.message === "invalid_organization_details") return fail(400, "invalid")
     console.error("access-requests: submit failed:", e instanceof Error ? e.message : e)

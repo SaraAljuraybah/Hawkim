@@ -103,6 +103,10 @@ describe('a refused Send Request', () => {
     expect(failureField('email-taken')).toEqual({ field: 'email', error: 'emailTaken' })
   })
 
+  it('puts "email already registered" on the Email field (focus moves there)', () => {
+    expect(failureField('email-registered')).toEqual({ field: 'email', error: 'emailRegistered' })
+  })
+
   it('leaves every other refusal above the form', () => {
     for (const reason of ['invalid', 'not-connected', 'failed']) expect(failureField(reason), reason).toBeUndefined()
   })
