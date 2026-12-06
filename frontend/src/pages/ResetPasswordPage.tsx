@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { LoaderCircle } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import { MessageScreen } from '../components/layout/MessageScreen'
 import { Button } from '../components/ui/Button'
 import { PageLoading } from '../components/ui/PageLoading'
@@ -8,7 +9,7 @@ import { PasswordField } from '../components/ui/PasswordField'
 import { resetPasswordEn } from '../content/profile.en'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { newPasswordProblems, PASSWORD_MIN_LENGTH } from '../lib/newPassword'
-import { profilePathFor } from '../lib/routes'
+import { isForgotPasswordReset, profilePathFor } from '../lib/routes'
 import { linkStage } from '../lib/invitations'
 import { restoreSession, setNewPassword, type NewPasswordFailureReason } from '../services/auth'
 import { useSession } from '../state/sessionContext'
@@ -82,7 +83,19 @@ export function NewPasswordForm({ onSaved, onExpired }: { onSaved: () => void | 
   )
 }
 
-type Stage = 'checking' | 'ready' | 'invalid' | 'cancelled' | 'saved' | 'saved-signed-out'
+type Stage = 'checking' | 'ready' | 'invalid' | 'cancelled' | 'saved' | 'saved-signed-out' | 'saved-forgot'
+type SavedStage = Extract<Stage, 'saved' | 'saved-signed-out' | 'saved-forgot'>
+
+/**
+ * The button once the password is saved, and whether it ends the session first:
+ * - Forgot password (`saved-forgot`): Sign In Again, which signs out of the recovery session and opens Sign In;
+ * - a first-time link (invitation, Super Admin account ready), signed in: Go to Dashboard, as before;
+ * - signed out (the session couldn't be restored): Sign In.
+ */
+export function passwordSavedAction(stage: SavedStage): { label: string; href: string; signsOut: boolean } {
+  if (stage === 'saved-forgot') return { ...content.saved.signInAgain, signsOut: true }
+  return { ...(stage === 'saved' ? content.saved.dashboard : content.saved.signIn), signsOut: false }
+}
 
 /**
  * Set New Password ("/reset-password"), opened from the recovery email. The Supabase client
@@ -90,6 +103,9 @@ type Stage = 'checking' | 'ready' | 'invalid' | 'cancelled' | 'saved' | 'saved-s
  * session from the link, once, and removes the tokens from the address straight away.
  * An invitation's link also carries `?invitation=<reference>`: when an Admin cancelled that invitation,
  * the page says so (instead of the expired-link message) and never starts a session from it.
+ * Forgot password's link carries `?reset=forgot` instead: once saved, the person isn't signed in here, and
+ * Sign In Again ends the recovery session and opens Sign In. Every other link (invitations, the Super Admin's
+ * account-ready email) keeps Go to Dashboard.
  */
 export function ResetPasswordPage() {
   useDocumentTitle(content.pageTitle)
@@ -97,6 +113,9 @@ export function ResetPasswordPage() {
   const [stage, setStage] = useState<Stage>('checking')
   const titleRef = useRef<HTMLHeadingElement>(null)
   const started = useRef(false)
+  // Forgot password's link (?reset=forgot), read once when the page opens.
+  const location = useLocation()
+  const [forgot] = useState(() => isForgotPasswordReset(location.search))
 
   useEffect(() => {
     if (started.current) return
@@ -108,10 +127,15 @@ export function ResetPasswordPage() {
 
   // The page's content was replaced: move focus to the new heading.
   useEffect(() => {
-    if (stage === 'invalid' || stage === 'cancelled' || stage === 'saved' || stage === 'saved-signed-out') titleRef.current?.focus()
+    if (stage === 'invalid' || stage === 'cancelled' || stage === 'saved' || stage === 'saved-signed-out' || stage === 'saved-forgot') titleRef.current?.focus()
   }, [stage])
 
   async function saved() {
+    // Forgot password: not signed in to the app with the recovery session; Sign In Again ends it.
+    if (forgot) {
+      setStage('saved-forgot')
+      return
+    }
     const user = await restoreSession()
     if (user) session.signIn(user)
     setStage(user ? 'saved' : 'saved-signed-out')
@@ -139,10 +163,10 @@ export function ResetPasswordPage() {
       </MessageScreen>
     )
   }
-  const action = stage === 'saved' ? content.saved.dashboard : content.saved.signIn
+  const action = passwordSavedAction(stage)
   return (
     <MessageScreen titleRef={titleRef} title={content.saved.title} text={content.saved.text} logoAlt={content.logoAlt}>
-      <Button to={action.href} size="lg">{action.label}</Button>
+      <Button to={action.href} size="lg" onClick={action.signsOut ? session.signOut : undefined}>{action.label}</Button>
     </MessageScreen>
   )
 }

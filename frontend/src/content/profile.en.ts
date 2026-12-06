@@ -83,5 +83,7 @@ export const resetPasswordEn: ResetPasswordContent = {
     text: 'Your new password is saved.',
     dashboard: { label: 'Go to Dashboard', href: '/dashboard' },
     signIn: { label: 'Sign In', href: '/login' },
+    /** After a Forgot password reset: ends the recovery session, then opens Sign In. */
+    signInAgain: { label: 'Sign In Again', href: '/login' },
   },
 }

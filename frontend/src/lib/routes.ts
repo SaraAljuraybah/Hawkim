@@ -15,6 +15,17 @@ export const PROFILE_PATH = '/profile'
 /** Set New Password, opened from the password reset email (and the new Admin's welcome email). */
 export const RESET_PASSWORD_PATH = '/reset-password'
 
+/**
+ * Forgot password's link to Set New Password carries `?reset=forgot`, so the page can tell it apart from the
+ * first-time links (invitations, which carry `?invitation=`, and the Super Admin's account-ready email).
+ */
+export const FORGOT_PASSWORD_RESET_PATH = `${RESET_PASSWORD_PATH}?reset=forgot`
+
+/** Whether Set New Password was opened from a Forgot password email (its address's query). */
+export function isForgotPasswordReset(search: string): boolean {
+  return new URLSearchParams(search).get('reset') === 'forgot'
+}
+
 /** The public Request Hawkim form. */
 export const REQUEST_HAWKIM_PATH = '/request-hawkim'
 

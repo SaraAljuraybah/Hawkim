@@ -275,7 +275,8 @@ export interface ResetPasswordContent {
   invalid: { title: string; text: string; /** Goes to the person's own profile (see profilePathFor). */ action: { label: string } }
   /** The link's invitation was cancelled by an Admin. */
   cancelled: { title: string; text: string; action: LinkContent }
-  saved: { title: string; text: string; dashboard: LinkContent; signIn: LinkContent }
+  /** `signInAgain`: after a Forgot password reset (signs out of the recovery session, then opens Sign In). */
+  saved: { title: string; text: string; dashboard: LinkContent; signIn: LinkContent; signInAgain: LinkContent }
 }
 
 export interface ForgotPasswordContent {

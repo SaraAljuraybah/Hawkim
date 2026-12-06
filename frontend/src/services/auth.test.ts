@@ -111,7 +111,7 @@ describe('changing a password by email link', () => {
     vi.stubGlobal('window', { location: { origin: 'https://hawkim.example' } })
     auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null })
     expect(await sendPasswordResetEmail('sara@example.test')).toEqual({ ok: true })
-    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('sara@example.test', { redirectTo: 'https://hawkim.example/reset-password' })
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('sara@example.test', { redirectTo: 'https://hawkim.example/reset-password?reset=forgot' })
     vi.unstubAllGlobals()
   })
 

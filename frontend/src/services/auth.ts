@@ -10,7 +10,7 @@
 
 import { isAuthApiError, isAuthRetryableFetchError, isAuthSessionMissingError, type AuthError } from '@supabase/supabase-js'
 import type { User } from '../data/mock/types'
-import { RESET_PASSWORD_PATH } from '../lib/routes'
+import { FORGOT_PASSWORD_RESET_PATH } from '../lib/routes'
 import { confirmAccountActivated, markAccountActivated } from './invitations'
 import { fetchProfile } from './people'
 import { passwordCheckClient, supabase } from './supabase'
@@ -96,10 +96,10 @@ export function onSignedOut(callback: () => void): () => void {
 /** Why the password email could not be sent. */
 export type PasswordEmailFailureReason = 'too-many-attempts' | 'not-connected' | 'failed'
 
-/** Sends the Supabase password reset email; its link opens Set New Password on this site. */
+/** Sends the Supabase password reset email; its link opens Set New Password on this site, marked as a Forgot password reset. */
 export async function sendPasswordResetEmail(email: string): Promise<{ ok: true } | { ok: false; reason: PasswordEmailFailureReason }> {
   try {
-    const { error } = await supabase().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}${RESET_PASSWORD_PATH}` })
+    const { error } = await supabase().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}${FORGOT_PASSWORD_RESET_PATH}` })
     if (!error) return { ok: true }
     return { ok: false, reason: limitOrConnection(error) ?? 'failed' }
   } catch {
