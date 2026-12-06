@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { resetPasswordEn } from '../content/profile.en'
 import { newPasswordProblems } from '../lib/newPassword'
 import { FORGOT_PASSWORD_RESET_PATH, isForgotPasswordReset, profilePathFor, RESET_PASSWORD_PATH } from '../lib/routes'
-import { NewPasswordForm, passwordSavedAction, ResetPasswordPage } from './ResetPasswordPage'
+import { NewPasswordForm, ResetPasswordPage } from './ResetPasswordPage'
+import { passwordSavedAction } from '../lib/passwordSaved'
 
 vi.mock('../services/auth', () => ({ restoreSession: vi.fn(), setNewPassword: vi.fn(), startPasswordRecovery: vi.fn() }))
 vi.mock('../state/sessionContext', () => ({ useSession: () => ({ signIn: vi.fn() }) }))

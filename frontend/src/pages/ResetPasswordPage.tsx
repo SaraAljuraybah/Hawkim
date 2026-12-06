@@ -9,6 +9,7 @@ import { PasswordField } from '../components/ui/PasswordField'
 import { resetPasswordEn } from '../content/profile.en'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { newPasswordProblems, PASSWORD_MIN_LENGTH } from '../lib/newPassword'
+import { passwordSavedAction, type PasswordSavedStage } from '../lib/passwordSaved'
 import { isForgotPasswordReset, profilePathFor } from '../lib/routes'
 import { linkStage } from '../lib/invitations'
 import { restoreSession, setNewPassword, type NewPasswordFailureReason } from '../services/auth'
@@ -83,19 +84,7 @@ export function NewPasswordForm({ onSaved, onExpired }: { onSaved: () => void | 
   )
 }
 
-type Stage = 'checking' | 'ready' | 'invalid' | 'cancelled' | 'saved' | 'saved-signed-out' | 'saved-forgot'
-type SavedStage = Extract<Stage, 'saved' | 'saved-signed-out' | 'saved-forgot'>
-
-/**
- * The button once the password is saved, and whether it ends the session first:
- * - Forgot password (`saved-forgot`): Sign In Again, which signs out of the recovery session and opens Sign In;
- * - a first-time link (invitation, Super Admin account ready), signed in: Go to Dashboard, as before;
- * - signed out (the session couldn't be restored): Sign In.
- */
-export function passwordSavedAction(stage: SavedStage): { label: string; href: string; signsOut: boolean } {
-  if (stage === 'saved-forgot') return { ...content.saved.signInAgain, signsOut: true }
-  return { ...(stage === 'saved' ? content.saved.dashboard : content.saved.signIn), signsOut: false }
-}
+type Stage = 'checking' | 'ready' | 'invalid' | 'cancelled' | PasswordSavedStage
 
 /**
  * Set New Password ("/reset-password"), opened from the recovery email. The Supabase client
