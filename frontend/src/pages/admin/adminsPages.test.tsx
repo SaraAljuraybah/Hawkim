@@ -439,7 +439,8 @@ describe('Active Admins and Deactivated Admins', () => {
   })
 
   it('uses the agreed texts', () => {
-    expect(adminsEn.add.failures['deactivated-admin']).toBe('This admin was deleted. You can reactivate their account from the Deactivated Admins tab.')
+    expect(adminsEn.add.failures['deactivated-admin']).toBe('This email belongs to a deactivated admin. Reactivate them from the Deactivated Admins tab.')
+    expect(adminsEn.add.failures['deactivated-staff']).toBe('This email belongs to a deactivated staff member. Reactivate them from the Deactivated Staff tab.')
     expect(adminsEn.delete.description).toBe(
       "Are you sure you want to delete this admin? Their account will become inactive and they won't be able to sign in. Their past records will be kept. You can reactivate their account later from the Deactivated Admins tab.")
     const text = adminsEn.reactivate

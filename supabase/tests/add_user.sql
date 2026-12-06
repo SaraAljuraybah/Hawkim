@@ -123,8 +123,8 @@ begin
   perform pg_temp.expect_error(pg_temp.check('x@test.invalid', 'N', phone, 'T', 'au-gone', '{}'), '23514', 'department-unavailable');
   perform pg_temp.expect_error(pg_temp.check('x@test.invalid', 'N', phone, 'T', 'nowhere', '{}'), '23514', 'department-unavailable');
   perform pg_temp.expect_error(pg_temp.check('x@test.invalid', 'N', phone, 'T', 'au-home', '{approver}'), '23514', 'approver-quality');
-  -- A deleted user's email is free.
-  perform public.check_new_user('au-8@test.invalid', 'N', phone, 'T', 'au-home', '{}');
+  -- A deactivated user's email is not free: they are reactivated from the Deactivated Staff tab (20261206150000).
+  perform pg_temp.expect_error(pg_temp.check('au-8@test.invalid', 'N', phone, 'T', 'au-home', '{}'), '23514', 'deactivated-staff');
 
   -- ---------- add_user's own refusals, leaving no profile behind ----------
   -- Another person's account, or one that doesn't exist.
@@ -169,38 +169,28 @@ begin
   perform pg_temp.as_owner();
   assert pg_temp.roles(fresh2) = '{approver}' and pg_temp.roles(fresh3) = '{admin}';
 
-  -- ---------- Re-adding someone deleted ----------
+  -- ---------- Someone deactivated: refused (20261206150000); reactivated from the Deactivated Staff tab only ----------
   perform pg_temp.act_as(admin);
-  result := public.add_user(deleted2, 'au-9@test.invalid', 'Back Again', phone, 'New Job', 'au-other', '{reviewer}');
-  assert result->>'name' = 'Back Again' and result->>'departmentId' = 'au-other', result::text;
+  perform pg_temp.expect_error(format('select public.add_user(%L, ''au-9@test.invalid'', ''Back Again'', %L, ''New Job'', ''au-other'', ''{reviewer}'')',
+    deleted2, phone), '23514', 'deactivated-staff');
+  perform pg_temp.expect_error(format('select public.add_user(%L, ''AU-8@test.invalid'', ''AU Old 8'', %L, ''Old Title'', ''au-home'', ''{reviewer}'')',
+    deleted1, phone), '23514', 'invalid');
+  perform pg_temp.expect_error(format('select public.add_user(%L, ''au-8@test.invalid'', ''AU Old 8'', %L, ''Old Title'', ''au-home'', ''{reviewer}'')',
+    deleted1, phone), '23514', 'deactivated-staff');
+  -- check_new_user (the add-user Edge Function's first step) refuses it before the sign-in account is touched.
+  perform pg_temp.expect_error(format('select public.check_new_user(''au-9@test.invalid'', ''Back Again'', %L, ''New Job'', ''au-other'', ''{reviewer}'')',
+    phone), '23514', 'deactivated-staff');
+  -- Add Admin with a deactivated staff member's email: refused the same way (never brought back as an Admin).
+  perform pg_temp.expect_error(format('select public.check_new_user(''au-9@test.invalid'', ''Back Again'', %L, null, null, ''{admin}'')',
+    phone), '23514', 'deactivated-staff');
+  perform pg_temp.expect_error(format('select public.add_user(%L, ''au-9@test.invalid'', ''Back Again'', %L, null, null, ''{admin}'')',
+    deleted2, phone), '23514', 'deactivated-staff');
   perform pg_temp.as_owner();
   select * into person from public.profiles where id = deleted2;
-  assert person.deleted_at is null and person.full_name = 'Back Again' and person.department_id = 'au-other' and person."position" = 'New Job';
-  assert pg_temp.roles(deleted2) = '{reviewer}';
-  assert pg_temp.titles(deleted2) = array['New Job'], pg_temp.titles(deleted2)::text;
-  assert exists (select 1 from public.organization_management_audit a where a.action = 'add-user' and a.entity_id = deleted2::text and a.details = '{"readded": true}'::jsonb);
-  -- Old roles are replaced, including removing one no longer needed.
-  perform pg_temp.act_as(admin);
-  result := public.add_user(deleted1, 'au-8@test.invalid', 'AU Old 8', phone, 'Old Title', 'au-home', '{reviewer}');
-  perform pg_temp.as_owner();
-  assert pg_temp.roles(deleted1) = '{reviewer}', pg_temp.roles(deleted1)::text;
-
-  -- A re-add can't remove a permission still in use, and nothing is saved.
-  update public.profiles set deleted_at = now() where id = deleted1;
-  insert into public.user_roles (user_id, role) values (deleted1, 'author');
-  insert into public.sops (id, title, department_id, author_id, current_version) values ('99000000-0000-4000-8000-0000000000aa', 'AU SOP', 'au-home', deleted1, 1);
-  insert into public.sop_versions (sop_id, version, file_name, file_type, storage_path, file_size, uploaded_by)
-  values ('99000000-0000-4000-8000-0000000000aa', 1, 'a.pdf', 'pdf', 'au/a.pdf', 1, deleted1);
-  perform pg_temp.act_as(admin);
-  perform pg_temp.expect_error(pg_temp.add(deleted1, 'au-8@test.invalid', 'au-home', '{}'), '23514', 'permission-in-use');
-  perform pg_temp.as_owner();
-  assert (select deleted_at from public.profiles where id = deleted1) is not null, 'A refused re-add reactivated the user';
-  assert pg_temp.roles(deleted1) = '{author,reviewer}', pg_temp.roles(deleted1)::text;
-  -- With those permissions kept, it works.
-  perform pg_temp.act_as(admin);
-  perform public.add_user(deleted1, 'au-8@test.invalid', 'AU Old 8', phone, 'Old Title', 'au-home', '{author,reviewer}');
-  perform pg_temp.as_owner();
-  assert (select deleted_at from public.profiles where id = deleted1) is null;
+  assert person.deleted_at is not null and person.full_name is distinct from 'Back Again', 'Still deactivated, unchanged';
+  assert (select deleted_at from public.profiles where id = deleted1) is not null, 'Still deactivated';
+  assert not exists (select 1 from public.organization_management_audit a where a.action in ('add-user', 'reactivate-user')
+    and a.entity_id in (deleted1::text, deleted2::text)), 'Nothing audited';
 end;
 $$;
 

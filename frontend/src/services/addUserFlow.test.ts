@@ -275,6 +275,24 @@ describe('Add Staff with a deactivated staff member email (reactivation)', () =>
     expect(steps.setRandomPassword).not.toHaveBeenCalled()
   })
 
+  it('passes on the refusal for a deactivated staff member\'s email (Add Staff and Add Admin), before touching the sign-in account', async () => {
+    for (const permissions of [input.permissions, ['admin']]) {
+      calls.length = 0
+      steps.checkNewUser = vi.fn(async () => { calls.push('checkNewUser'); throw database('23514', 'deactivated-staff') })
+      expect(await addUserFlow({ ...input, permissions }, steps)).toEqual({ status: 409, body: { errorCode: 'deactivated-staff' } })
+      expect(calls).toEqual(['caller', 'checkNewUser'])
+    }
+    expect(steps.accountLink).not.toHaveBeenCalled()
+    expect(steps.setRandomPassword).not.toHaveBeenCalled()
+    expect(steps.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('passes on add_user\'s deactivated-staff refusal too', async () => {
+    steps.addUser = vi.fn(async () => { throw database('23514', 'deactivated-staff') })
+    expect(await addUserFlow(input, steps)).toEqual({ status: 409, body: { errorCode: 'deactivated-staff' } })
+    expect(steps.sendEmail).not.toHaveBeenCalled()
+  })
+
   it('passes on add_user\'s deactivated-admin refusal too', async () => {
     steps.addUser = vi.fn(async () => { throw database('23514', 'deactivated-admin') })
     expect(await addUserFlow({ ...input, permissions: ['admin'] }, steps)).toEqual({ status: 409, body: { errorCode: 'deactivated-admin' } })

@@ -22,9 +22,8 @@ const EMPTY_USER: NewUser = { name: '', email: '', phone: '', departmentId: '', 
  * any required information is missing (see UserForm), and the server refuses what the rules don't
  * allow. On success, the new user's page opens, saying whether the invitation went out.
  *
- * The email of a deactivated staff member brings them back (the only way to): the server reuses their
- * account and profile with the details entered here, and sends a new invitation; their page then says
- * they were reactivated. If that invitation can't be sent they stay deactivated, and this page says so.
+ * The email of a deactivated staff member is refused (20261206150000): they are reactivated from the
+ * Deactivated Staff tab only, and this page says so.
  */
 export function AddUserPage() {
   const content = adminEn.addUser

@@ -202,33 +202,27 @@ begin
   perform pg_temp.as_owner();
   assert (select deleted_at from public.profiles where id = free) = v_ended, 'Still deactivated';
 
-  -- ---------- 6. Add Staff with a deactivated staff member's email: reactivation ----------
-  -- A session started while deactivated (they could still sign in to the Auth server).
-  insert into auth.sessions (id, user_id) values ('96000000-0000-4000-8000-0000000000c3', free);
-  insert into auth.refresh_tokens (token, user_id, session_id, revoked) values ('sd-token-3', free, '96000000-0000-4000-8000-0000000000c3', false);
-  -- Staff can't reactivate anyone (nor themselves).
+  -- ---------- 6. Add Staff with a deactivated staff member's email: refused (20261206150000) ----------
+  -- Staff can't add anyone (nor themselves).
   perform pg_temp.act_as(peer);
   perform pg_temp.expect_error(format('select public.add_user(%L, ''sd-4@test.invalid'', ''Free Again'', ''+966512345699'', ''Lead'', ''sd-other'', array[''reviewer''])', free), '42501');
   perform pg_temp.act_as(free);
   perform pg_temp.expect_error(format('select public.add_user(%L, ''sd-4@test.invalid'', ''Free Again'', ''+966512345699'', ''Lead'', ''sd-other'', array[''reviewer''])', free), '42501');
-  -- The Admin, with the new details: the same id, the new details and permissions, active again.
+  -- The Admin: refused, reactivated from the Deactivated Staff tab only; nothing changes.
   perform pg_temp.act_as(admin);
-  v_result := public.add_user(free, 'sd-4@test.invalid', 'Free Again', '+966512345699', 'Lead', 'sd-other', array['reviewer']);
-  assert v_result->>'id' = free::text and (v_result->>'reactivated')::boolean, 'Reactivated, with the same id';
-  assert v_result->>'name' = 'Free Again' and v_result->>'phone' = '+966512345699' and v_result->>'position' = 'Lead'
-    and v_result->>'departmentId' = 'sd-other' and v_result->'permissions' = '["reviewer"]'::jsonb, 'The submitted details are saved';
+  perform pg_temp.expect_error(format('select public.add_user(%L, ''sd-4@test.invalid'', ''Free Again'', ''+966512345699'', ''Lead'', ''sd-other'', array[''reviewer''])', free),
+    '23514', 'deactivated-staff');
+  perform pg_temp.expect_error('select public.check_new_user(''sd-4@test.invalid'', ''Free Again'', ''+966512345699'', ''Lead'', ''sd-other'', array[''reviewer''])',
+    '23514', 'deactivated-staff');
   perform pg_temp.as_owner();
   select * into v_profile from public.profiles where id = free;
-  assert v_profile.deleted_at is null and v_profile.full_name = 'Free Again' and v_profile.department_id = 'sd-other', 'Active again, with the new details';
-  assert pg_temp.roles(free) = array['reviewer'], 'Only the submitted permissions';
-  assert (select count(*) from public.profiles where email = 'sd-4@test.invalid') = 1, 'No second profile';
-  assert (select count(*) from auth.users where lower(email) = 'sd-4@test.invalid') = 1, 'No second sign-in account';
-  assert not exists (select 1 from auth.sessions where user_id = free) and not exists (select 1 from auth.refresh_tokens where user_id = free::text),
-    'No old session comes back with the profile';
-  assert exists (select 1 from public.organization_management_audit where action = 'reactivate-user' and entity_id = free::text and actor_id = admin
-    and (details->>'deactivatedAt')::timestamptz = v_ended and details->>'email' = 'sd-4@test.invalid'), 'Reactivation is audited';
-  assert exists (select 1 from public.organization_management_audit where action = 'add-user' and entity_id = free::text and details = '{"readded": true}'::jsonb),
-    'The usual Add Staff audit row too';
+  assert v_profile.deleted_at = v_ended and v_profile.full_name <> 'Free Again', 'Still deactivated, unchanged';
+  assert not exists (select 1 from public.organization_management_audit where action = 'reactivate-user' and entity_id = free::text), 'Not reactivated';
+  -- Reactivate (the Deactivated Staff tab) brings them back.
+  perform pg_temp.act_as(admin);
+  perform public.reactivate_staff(free);
+  perform pg_temp.as_owner();
+  assert (select deleted_at from public.profiles where id = free) is null, 'Active again';
   -- Now active: Add Staff with the same email is a duplicate again.
   perform pg_temp.act_as(admin);
   perform pg_temp.expect_error(format('select public.add_user(%L, ''sd-4@test.invalid'', ''Free Again'', ''+966512345699'', ''Lead'', ''sd-other'', array[''reviewer''])', free), '23514', 'email-taken');

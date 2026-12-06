@@ -6,7 +6,7 @@ import { contentFor, renderEmail } from "../send-email/templates.ts"
 export type AddUserFailure =
   | "unauthorized" | "forbidden" | "invalid" | "email-taken" | "admin-exclusive" | "approver-quality"
   | "department-unavailable" | "permission-in-use" | "account-failed" | "account-blocked" | "failed"
-  | "admin-managed-separately" | "invitation-failed" | "deactivated-admin"
+  | "admin-managed-separately" | "invitation-failed" | "deactivated-admin" | "deactivated-staff"
 
 /** A System Admin (the Admin permission) has no department or position: both are null. */
 export type NewUserDetails = {
@@ -121,6 +121,9 @@ const REFUSALS: AddUserFailure[] = [
   "invalid", "email-taken", "admin-exclusive", "approver-quality", "department-unavailable", "permission-in-use", "admin-managed-separately",
   // Add Admin with a deleted Admin's email: check_new_user refuses it before the sign-in account is touched.
   "deactivated-admin",
+  // Add Staff or Add Admin with a deactivated staff member's email (20261206150000): reactivated only from the
+  // Deactivated Staff tab, so check_new_user refuses it before the sign-in account is touched.
+  "deactivated-staff",
 ]
 
 /** What the database refused, in the app's words. */

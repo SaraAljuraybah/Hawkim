@@ -1852,10 +1852,11 @@ export interface AdminAddUserContent {
   /** Above the reason when the server refused. */
   notAdded: string
   /**
-   * `admin-managed-separately`: the email is a deactivated Admin's; `invitation-failed`: a deactivated staff
-   * member's, who stays deactivated because their new invitation couldn't be sent.
+   * `admin-managed-separately`: the email is a deactivated Admin's; `deactivated-staff`: a deactivated staff
+   * member's (reactivated from the Deactivated Staff tab only); `invitation-failed`: a staff member's whose
+   * invitation was cancelled, and whose new invitation couldn't be sent.
    */
-  failures: Record<'forbidden' | 'email-taken' | 'invalid' | 'admin-exclusive' | 'approver-quality' | 'department-unavailable' | 'account-failed' | 'account-blocked' | 'admin-managed-separately' | 'invitation-failed' | 'failed', string>
+  failures: Record<'forbidden' | 'email-taken' | 'invalid' | 'admin-exclusive' | 'approver-quality' | 'department-unavailable' | 'account-failed' | 'account-blocked' | 'admin-managed-separately' | 'deactivated-staff' | 'invitation-failed' | 'failed', string>
   errors: {
     nameRequired: string
     emailInvalid: string
@@ -2266,8 +2267,11 @@ export interface AdminsContent {
     submit: string
     adding: string
     notAdded: string
-    /** `deactivated-admin`: the email is a deleted Admin's (reactivated from the Deactivated Admins tab instead). */
-    failures: Record<'forbidden' | 'email-taken' | 'invalid' | 'account-failed' | 'account-blocked' | 'deactivated-admin' | 'failed', string>
+    /**
+     * `deactivated-admin`: the email is a deleted Admin's (reactivated from the Deactivated Admins tab instead);
+     * `deactivated-staff`: a deactivated staff member's (reactivated from the Deactivated Staff tab instead).
+     */
+    failures: Record<'forbidden' | 'email-taken' | 'invalid' | 'account-failed' | 'account-blocked' | 'deactivated-admin' | 'deactivated-staff' | 'failed', string>
   }
   form: UserFormText
   edit: {

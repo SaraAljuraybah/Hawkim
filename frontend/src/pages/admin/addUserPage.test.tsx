@@ -77,3 +77,10 @@ describe('Add User', () => {
     expect(html).not.toContain(adminEn.permissionDescriptions.admin)
   })
 })
+
+describe('Add Staff with a deactivated staff member\'s email (PBI 18)', () => {
+  it('refuses it with the agreed text, pointing to the Deactivated Staff tab', () => {
+    expect(adminEn.addUser.failures['deactivated-staff']).toBe(
+      'This email belongs to a deactivated staff member. Reactivate them from the Deactivated Staff tab.')
+  })
+})
