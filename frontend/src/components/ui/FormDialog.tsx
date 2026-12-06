@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { LoaderCircle, X } from 'lucide-react'
 import { Button } from './Button'
 
@@ -59,6 +59,12 @@ export function FormDialog({
     if (!locked) dialogRef.current?.close()
   }
 
+  /**
+   * Pressing Cancel, × or the backdrop doesn't take focus from the field being typed in, so the field isn't
+   * blurred (and its blur check doesn't flash an error) just before the dialog closes. The click still works.
+   */
+  const keepFocus = (event: MouseEvent) => event.preventDefault()
+
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
@@ -106,6 +112,7 @@ export function FormDialog({
       onCancel={(event) => locked && event.preventDefault()}
       onKeyDown={handleKeyDown}
       // A click on the dimmed backdrop targets the <dialog> itself.
+      onMouseDown={(event) => event.target === dialogRef.current && keepFocus(event)}
       onClick={(event) => event.target === dialogRef.current && close()}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-beige bg-white p-0 shadow-xl backdrop:bg-maroon/40"
     >
@@ -127,7 +134,7 @@ export function FormDialog({
           {children && <div className="mt-5 space-y-5">{children}</div>}
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             {cancelLabel && (
-              <Button variant="secondary" aria-disabled={locked || undefined} onClick={close}>
+              <Button variant="secondary" aria-disabled={locked || undefined} onMouseDown={keepFocus} onClick={close}>
                 {cancelLabel}
               </Button>
             )}
@@ -144,6 +151,7 @@ export function FormDialog({
           type="button"
           aria-label={closeLabel}
           aria-disabled={locked || undefined}
+          onMouseDown={keepFocus}
           onClick={close}
           className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-lg border border-beige text-maroon transition-colors hover:bg-beige"
         >

@@ -39,7 +39,7 @@ export function SopDetailsCard({ sop, divisionName, departmentName, onSave, onSa
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="sop-details-title" tabIndex={-1} className="scroll-mt-24 rounded-sm text-lg">{text.title}</h2>
         {onSave && (
-          <Button ref={editRef} size="sm" variant="secondary" onClick={() => setEditing(true)}>
+          <Button ref={editRef} size="sm" onClick={() => setEditing(true)}>
             <Pencil aria-hidden="true" className="size-4" strokeWidth={1.75} />
             {text.edit}
           </Button>
@@ -86,10 +86,13 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+type DetailsField = 'title' | 'description'
+
 /**
  * Edit SOP Details: the current Title (required, up to SOP_TITLE_MAX characters, as when adding an SOP) and Description
- * (optional, up to 1000). Save Changes checks them first; a failed save keeps the dialog open with what was
- * typed and says so. Cancel, Escape and the backdrop discard the changes.
+ * (optional, up to 1000). A field is checked when it loses focus, then as it changes; Save Changes checks both
+ * first. A failed save keeps the dialog open with what was typed and says so. Cancel, Escape and the backdrop
+ * discard the changes.
  */
 function SopDetailsDialog({ sop, onSave, onSaved, onClose }: {
   sop: Sop
@@ -101,24 +104,34 @@ function SopDetailsDialog({ sop, onSave, onSaved, onClose }: {
   const dialog = text.dialog
   const [title, setTitle] = useState(sop.title)
   const [description, setDescription] = useState(sop.description ?? '')
-  const [errors, setErrors] = useState<{ title?: string; description?: string }>({})
+  const [errors, setErrors] = useState<Partial<Record<DetailsField, string>>>({})
+  const [touched, setTouched] = useState<Partial<Record<DetailsField, boolean>>>({})
   const [failed, setFailed] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const count = (value: string, max: number) => dialog.counter.replace('{count}', String(value.length)).replace('{max}', String(max))
 
-  function check() {
-    const problem = sopTitleProblem(title)
-    const next = {
-      title: problem === 'required' ? dialog.errors.titleRequired : problem === 'too-long' ? dialog.errors.titleTooLong.replace('{max}', String(SOP_TITLE_MAX)) : undefined,
-      description: description.trim().length > SOP_DESCRIPTION_MAX ? dialog.errors.descriptionTooLong : undefined,
-    }
-    setErrors(next)
-    return next
+  function errorFor(field: DetailsField, value: string) {
+    if (field === 'description') return value.trim().length > SOP_DESCRIPTION_MAX ? dialog.errors.descriptionTooLong : undefined
+    const problem = sopTitleProblem(value)
+    return problem === 'required' ? dialog.errors.titleRequired : problem === 'too-long' ? dialog.errors.titleTooLong.replace('{max}', String(SOP_TITLE_MAX)) : undefined
+  }
+
+  function blur(field: DetailsField, value: string) {
+    setTouched((current) => ({ ...current, [field]: true }))
+    setErrors((current) => ({ ...current, [field]: errorFor(field, value) }))
+  }
+
+  function change(field: DetailsField, value: string) {
+    if (field === 'title') setTitle(value)
+    else setDescription(value)
+    if (touched[field]) setErrors((current) => ({ ...current, [field]: errorFor(field, value) }))
   }
 
   async function save() {
-    const found = check()
+    const found = { title: errorFor('title', title), description: errorFor('description', description) }
+    setErrors(found)
+    setTouched({ title: true, description: true })
     if (found.title || found.description) {
       if (found.title) titleRef.current?.focus()
       else descriptionRef.current?.focus()
@@ -149,18 +162,21 @@ function SopDetailsDialog({ sop, onSave, onSaved, onClose }: {
         counter={count(title, SOP_TITLE_MAX)}
         value={title}
         error={errors.title}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => change('title', event.target.value)}
+        onBlur={(event) => blur('title', event.target.value)}
       />
       <TextAreaField
         ref={descriptionRef}
         name="sopDescription"
         label={text.fields.description}
         rows={6}
+        resizable={false}
         maxLength={SOP_DESCRIPTION_MAX}
         counter={count(description, SOP_DESCRIPTION_MAX)}
         value={description}
         error={errors.description}
-        onChange={(event) => setDescription(event.target.value)}
+        onChange={(event) => change('description', event.target.value)}
+        onBlur={(event) => blur('description', event.target.value)}
       />
       <div role="alert">
         {failed && <p className="text-sm font-medium text-status-rejected-fg">{dialog.failed}</p>}

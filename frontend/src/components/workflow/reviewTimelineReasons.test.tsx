@@ -15,7 +15,7 @@ const removed: TimelineEvent = { id: 'removed', type: 'reviewer-removed', actorI
 const declined: TimelineEvent = { id: 'declined', type: 'review-declined', actorId: 'beta', recipientIds: ['author'], version: '1', createdAt: '2026-10-04T08:00:00Z', note: 'On leave' }
 const submitted: TimelineEvent = { id: 'submitted', type: 'submitted', actorId: 'author', recipientIds: ['alpha', 'beta'], version: '1', createdAt: '2026-10-03T08:00:00Z', note: 'Please review' }
 const sop = { id: 'sop', authorId: 'author', coAuthorIds: [], reviewers: [], approvers: [], comments: [], internalReviewRounds: [], timeline: [submitted, declined, removed] } as unknown as Sop
-const author = () => renderToStaticMarkup(<ReviewTimelineTable sop={sop} content={sopWorkflowEn} mainAuthorOnly releaseScoped reasonPreview />)
+const author = () => renderToStaticMarkup(<ReviewTimelineTable sop={sop} content={sopWorkflowEn} releaseScoped reasonPreview />)
 const table = (html: string) => html.slice(html.indexOf('<table'), html.indexOf('</table>'))
 const row = (html: string, action: string) => table(html).match(new RegExp(`<tr[^>]*><th scope="row"[^>]*>${action}.*?</tr>`))![0]
 
@@ -59,8 +59,10 @@ describe('removal and decline reasons in the author\'s Review Timeline', () => {
     expect(timelineReason({ ...removed, note: undefined })).toBeUndefined()
     const reason = timelineReason(removed)!
     const dialog = renderToStaticMarkup(<ReviewNotesDialog title={sopWorkflowEn.timeline.reason.title[reason.type].replace('{name}', 'Reviewer Alpha')}
-      notes={[reason.note]} labels={{ comment: 'Comments', decline: 'Reason for Declining', removal: 'Reason for Removing' }} closeLabel="Close" onClose={() => {}} />)
-    for (const text of ['Reason for Removing Reviewer Alpha', '>Reason for Removing<', 'Not needed any more', 'Oct 5, 2026', '>Close<']) expect(dialog).toContain(text)
+      notes={[reason.note]} hideLabelFor={['removal']} labels={{ comment: 'Comments', decline: 'Reason for Declining', removal: 'Reason for Removing' }} closeLabel="Close" onClose={() => {}} />)
+    for (const text of ['Reason for Removing Reviewer Alpha', 'Not needed any more', 'Oct 5, 2026', '>Close<']) expect(dialog).toContain(text)
+    // The removal label repeats the title: for screen readers only.
+    expect(dialog).toContain('<dt class="sr-only">Reason for Removing</dt>')
     expect(dialog).not.toContain('>Comments<')
   })
 

@@ -27,7 +27,7 @@ export const sopWorkflowEn: SopWorkflowContent = {
     notProvided: 'Not provided',
     dialog: {
       title: 'Edit SOP Details',
-      description: 'Change the title and description. The workflow status, reviewers and SOP file stay as they are.',
+      description: 'Change the title and description.',
       counter: '{count} / {max}',
       titleHint: 'Up to {max} characters.',
       save: 'Save Changes',
@@ -167,7 +167,7 @@ export const sopWorkflowEn: SopWorkflowContent = {
     resubmit: 'Add Reviewers',
     response: 'Response',
     resubmitHint: 'Add a new version with your changes before resubmitting.',
-    authorOnly: 'Only the author, {name}, can submit this SOP.',
+    authorOnly: 'Only the author {name} can submit this SOP.',
     checkWaiting: 'Waiting for the compliance check to finish.',
     checkNeeded: 'Run a compliance check for this version first.',
     checkCurrentNeeded: 'Run a compliance check against GVP v{version} first.',

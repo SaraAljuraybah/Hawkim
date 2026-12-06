@@ -12,6 +12,8 @@ interface ReviewNotesDialogProps {
   title: string
   notes: ReviewNote[]
   labels: Record<ReviewNote['kind'], string>
+  /** These kinds' labels are for screen readers only (sr-only), where the title already says the same. */
+  hideLabelFor?: ReviewNote['kind'][]
   closeLabel: string
   /** Offers Response. Left out when this reviewer can't be responded to. */
   response?: {
@@ -29,7 +31,7 @@ interface ReviewNotesDialogProps {
  * other dialogs: dims and inerts the page, closes on Escape and keeps Tab inside. Focus starts on
  * the first button. Response opens a text area below the comments, which stay visible.
  */
-export function ReviewNotesDialog({ title, notes, labels, closeLabel, response, onClose }: ReviewNotesDialogProps) {
+export function ReviewNotesDialog({ title, notes, labels, hideLabelFor = [], closeLabel, response, onClose }: ReviewNotesDialogProps) {
   const text = sopWorkflowEn.dialogs.response
   const dialogRef = useRef<HTMLDialogElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
@@ -101,7 +103,7 @@ export function ReviewNotesDialog({ title, notes, labels, closeLabel, response, 
         <dl className="mt-4 space-y-4 text-sm">
           {notes.map((note) => (
             <div key={note.kind}>
-              <dt className="font-medium text-maroon">{labels[note.kind]}</dt>
+              <dt className={hideLabelFor.includes(note.kind) ? 'sr-only' : 'font-medium text-maroon'}>{labels[note.kind]}</dt>
               {note.date && (
                 <dd className="text-text-gray">
                   <time dateTime={note.date}>{formatReviewDate(note.date)}</time>

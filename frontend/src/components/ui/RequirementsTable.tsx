@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Requirement } from '../../data/mock/types'
+import { FindingText } from '../compliance/FindingText'
 import { tableStyles } from './tableStyles'
 
 /** The labels of a requirements table, from the page's content file. */
@@ -19,8 +20,8 @@ export interface RequirementsTableLabels {
  * compliance report's Requirements.
  * - `layout`: 'md' (the admin pages: the table from md) or 'report' (the table from sm and when printed,
  *   the cards below sm);
- * - `summary`: renders the Summary cell and the card's summary (e.g. the report's "Show more"); the
- *   plain text otherwise.
+ * - `summary`: renders the Summary cell and the card's summary (e.g. the report's "Show more"); otherwise
+ *   the text, with its "•" items as a bulleted list (display only: the stored summary doesn't change).
  */
 export function RequirementsTable({
   requirements,
@@ -41,6 +42,8 @@ export function RequirementsTable({
     labels.none !== undefined && !known(requirement.page) ? labels.none : labels.page.replace('{page}', String(requirement.page))
   const value = (text: string) => (labels.none !== undefined && !text.trim() ? labels.none : text)
   const report = layout === 'report'
+  const summaryText = (requirement: Requirement) =>
+    requirement.summary.trim() ? <FindingText text={requirement.summary} /> : value(requirement.summary)
   return (
     <div className={`${className} ${tableStyles.frame}`.trim()}>
       {/* The table (scrolls inside its frame if ever too wide) */}
@@ -64,7 +67,7 @@ export function RequirementsTable({
                 <td className={`${tableStyles.cell} whitespace-nowrap text-text-gray`}>{value(requirement.section)}</td>
                 <td className={`${tableStyles.cell} font-medium text-maroon`}>{value(requirement.sectionTitle)}</td>
                 <td className={`${tableStyles.cell} whitespace-nowrap text-text-gray`}>{page(requirement)}</td>
-                <td className={`${tableStyles.cell} text-text-gray`}>{summary ? summary(requirement) : value(requirement.summary)}</td>
+                <td className={`${tableStyles.cell} text-text-gray`}>{summary ? summary(requirement) : summaryText(requirement)}</td>
               </tr>
             ))}
           </tbody>
@@ -81,11 +84,7 @@ export function RequirementsTable({
             <p className="mt-0.5 text-sm text-text-gray">
               {value(requirement.module)} · {value(requirement.section)} · {page(requirement)}
             </p>
-            {summary ? (
-              <div className="mt-1.5 text-sm text-maroon">{summary(requirement)}</div>
-            ) : (
-              <p className="mt-1.5 text-sm text-maroon">{value(requirement.summary)}</p>
-            )}
+            <div className="mt-1.5 text-sm text-maroon">{summary ? summary(requirement) : summaryText(requirement)}</div>
           </li>
         ))}
       </ul>

@@ -92,7 +92,7 @@ describe('with PER_REVIEWER_RESPONSE_ACTIVE on (after the database change)', () 
   it('records it for that reviewer only, on the version of their request, so the timeline "To" shows only them', () => {
     const event = addResponse(sop, 'author', 'Thanks', 'req-alpha').timeline.at(-1)!
     expect(event).toMatchObject({ type: 'response', version: '1', recipientIds: ['alpha'], reviewAssignmentId: 'req-alpha', note: 'Thanks' })
-    expect(timelineRecipients(sop, event, true)).toEqual(['alpha'])
+    expect(timelineRecipients(sop, event)).toEqual(['alpha'])
   })
 
   it('refuses a removed reviewer and a request without a comment in the browser too, before asking the database', async () => {

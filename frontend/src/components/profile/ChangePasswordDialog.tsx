@@ -11,9 +11,12 @@ type Field = 'current' | 'next' | 'confirm'
 type Errors = Partial<Record<Field, string>>
 
 const EMPTY: Record<Field, string> = { current: '', next: '', confirm: '' }
+const FIELDS: readonly Field[] = ['current', 'next', 'confirm']
 
 /**
- * Change Password from My Profile: current, new and confirmation fields, checked on Save. The new
+ * Change Password from My Profile: current, new and confirmation fields. A field is checked when it loses
+ * focus, then as the fields change (the new password against the current one, the confirmation against the
+ * new one); Save checks all three. The new
  * password is only saved once Supabase Auth confirms the current one (services/auth.ts); otherwise
  * nothing changes and the dialog says why. The typed passwords stay in this component's state and
  * are cleared whenever the dialog closes.
@@ -27,6 +30,7 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
 }) {
   const [values, setValues] = useState(EMPTY)
   const [errors, setErrors] = useState<Errors>({})
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({})
   const [failure, setFailure] = useState('')
   const currentRef = useRef<HTMLInputElement>(null)
   const nextRef = useRef<HTMLInputElement>(null)
@@ -35,10 +39,36 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
   const refs = { current: currentRef, next: nextRef, confirm: confirmRef }
   const min = String(PASSWORD_MIN_LENGTH)
 
+  /** Each field's problem with these values (undefined: none). */
+  function errorsFor(input: Record<Field, string>): Errors {
+    const problems = changePasswordProblems(input.current, input.next, input.confirm)
+    return {
+      current: problems.current && content.errors.currentRequired,
+      next:
+        problems.password === 'required' ? content.errors.nextRequired
+          : problems.password === 'too-short' ? content.errors.tooShort.replace('{min}', min)
+            : problems.sameAsCurrent ? content.errors.sameAsCurrent
+              : undefined,
+      confirm: problems.confirm && content.errors[problems.confirm === 'required' ? 'confirmRequired' : 'mismatch'],
+    }
+  }
+
+  /** Re-checks the fields already checked once (a field not yet left just loses its error, as before). */
   function change(field: Field, value: string) {
-    setValues((current) => ({ ...current, [field]: value }))
-    setErrors((current) => ({ ...current, [field]: undefined }))
+    const next = { ...values, [field]: value }
+    const found = errorsFor(next)
+    setValues(next)
+    setErrors((current) => {
+      const updated = { ...current, [field]: touched[field] ? found[field] : undefined }
+      for (const other of FIELDS) if (other !== field && touched[other]) updated[other] = found[other]
+      return updated
+    })
     setFailure('')
+  }
+
+  function blur(field: Field) {
+    setTouched((current) => ({ ...current, [field]: true }))
+    setErrors((current) => ({ ...current, [field]: errorsFor(values)[field] }))
   }
 
   /** A field's error: rendered before moving focus, so screen readers announce it with the field. */
@@ -48,17 +78,9 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
   }
 
   async function save() {
-    const problems = changePasswordProblems(values.current, values.next, values.confirm)
-    const next: Errors = {
-      current: problems.current && content.errors.currentRequired,
-      next:
-        problems.password === 'required' ? content.errors.nextRequired
-          : problems.password === 'too-short' ? content.errors.tooShort.replace('{min}', min)
-            : problems.sameAsCurrent ? content.errors.sameAsCurrent
-              : undefined,
-      confirm: problems.confirm && content.errors[problems.confirm === 'required' ? 'confirmRequired' : 'mismatch'],
-    }
-    const invalid = (['current', 'next', 'confirm'] as const).find((field) => next[field])
+    const next = errorsFor(values)
+    setTouched({ current: true, next: true, confirm: true })
+    const invalid = FIELDS.find((field) => next[field])
     if (invalid) {
       // Render the messages before moving focus, so screen readers announce them with the field.
       flushSync(() => {
@@ -93,6 +115,7 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
   function close() {
     setValues(EMPTY)
     setErrors({})
+    setTouched({})
     setFailure('')
     onClose()
   }
@@ -112,11 +135,14 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
       onClose={close}
     >
       <PasswordField ref={currentRef} {...eye} name="currentPassword" label={content.current} autoComplete="current-password"
-        error={errors.current} value={values.current} onChange={(event) => change('current', event.target.value)} />
+        error={errors.current} value={values.current} onChange={(event) => change('current', event.target.value)}
+        onBlur={() => blur('current')} />
       <PasswordField ref={nextRef} {...eye} name="newPassword" label={content.next} autoComplete="new-password"
-        hint={content.hint.replace('{min}', min)} error={errors.next} value={values.next} onChange={(event) => change('next', event.target.value)} />
+        hint={content.hint.replace('{min}', min)} error={errors.next} value={values.next} onChange={(event) => change('next', event.target.value)}
+        onBlur={() => blur('next')} />
       <PasswordField ref={confirmRef} {...eye} name="confirmPassword" label={content.confirm} autoComplete="new-password"
-        error={errors.confirm} value={values.confirm} onChange={(event) => change('confirm', event.target.value)} />
+        error={errors.confirm} value={values.confirm} onChange={(event) => change('confirm', event.target.value)}
+        onBlur={() => blur('confirm')} />
       {/* Stays mounted while the dialog is open, so a failure is announced; it also adds space above the buttons */}
       <div ref={failureRef} role="alert" tabIndex={-1} className="rounded-lg focus:outline-none">
         {failure && <p className="rounded-lg border border-status-rejected-fg/25 bg-status-rejected-bg px-3.5 py-2.5 text-sm font-medium text-status-rejected-fg">{failure}</p>}

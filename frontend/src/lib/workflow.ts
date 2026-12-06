@@ -384,14 +384,18 @@ export function commentForEvent(sop: Sop, event: TimelineEvent): SopComment | un
   return sop.comments.find((comment) => comment.authorUserId === event.actorId && comment.createdAt === event.createdAt)
 }
 
+/** Events sent to the main author and the co-authors that the timeline shows as sent to the main author only. */
+const MAIN_AUTHOR_ONLY_EVENTS: ReadonlySet<TimelineEvent['type']> = new Set(['returned', 'review-changes-requested', 'review-declined'])
+
 /**
- * Who a timeline event is shown as addressed to. With `mainAuthorOnly` (the author's
- * page), a return lists only the main author, not the co-authors it was also sent to.
+ * Who a timeline event is shown as addressed to. A return, a request for changes and a declined
+ * review request list only the main author, not the co-authors they were also sent to (on the
+ * author's page and the review page alike, for old events too).
  * Display only: the event's recipients (and so notifications) don't change.
  */
-export function timelineRecipients(sop: Sop, event: TimelineEvent, mainAuthorOnly = false): string[] {
+export function timelineRecipients(sop: Sop, event: TimelineEvent): string[] {
   const recipients = event.recipientIds ?? []
-  if (!mainAuthorOnly || event.type !== 'returned') return recipients
+  if (!MAIN_AUTHOR_ONLY_EVENTS.has(event.type)) return recipients
   return recipients.filter((id) => id === sop.authorId)
 }
 

@@ -155,6 +155,8 @@ export function UploadSopPage() {
             name="description"
             label={content.fields.description.label}
             placeholder={content.fields.description.placeholder}
+            rows={6}
+            resizable={false}
             maxLength={SOP_DESCRIPTION_MAX}
             counter={content.fields.description.counter
               .replace('{count}', String(description.length))

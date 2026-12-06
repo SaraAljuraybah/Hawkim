@@ -17,8 +17,6 @@ import { ReviewNotesDialog } from './ReviewNotesDialog'
 interface ReviewTimelineTableProps {
   sop: Sop
   content: SopWorkflowContent
-  /** The author's page: returns are shown as sent to the main author only (in "To"). */
-  mainAuthorOnly?: boolean
   /** The author's page: only the actions in the current release's scope (see lib/releaseScope). */
   releaseScoped?: boolean
   /**
@@ -77,9 +75,9 @@ function Comment({ text, content }: { text: string | undefined; content: SopWork
  * Review timeline (PBI 24) as a table: every action, oldest first, with who did it,
  * to whom, when, the version and the comment (a return's or decision's comment, a
  * note or a response). Stacked cards on phones. Used on the author's workflow page
- * (where a return's "To" shows only the main author) and on the review page.
+ * and on the review page.
  */
-export function ReviewTimelineTable({ sop, content, mainAuthorOnly = false, releaseScoped = false, reasonPreview = false }: ReviewTimelineTableProps) {
+export function ReviewTimelineTable({ sop, content, releaseScoped = false, reasonPreview = false }: ReviewTimelineTableProps) {
   const { timeline, versionTemplate, roles } = content
   const { nameOf } = useUsers()
   const { nameOf: departmentName } = useDepartments()
@@ -89,7 +87,7 @@ export function ReviewTimelineTable({ sop, content, mainAuthorOnly = false, rele
     event.type === 'stage-due-date-set' && event.stage ? timeline.stageDue[event.stage] : timeline.events[event.type]
   const by = (event: TimelineEvent) => personWithRole(sop, event.actorId, roles, nameOf)
   const to = (event: TimelineEvent) =>
-    timelineRecipients(sop, event, mainAuthorOnly)
+    timelineRecipients(sop, event)
       .map((id) => personWithRole(sop, id, roles, nameOf))
       .join(', ')
   const deadlineChange = (event: TimelineEvent) => timeline.deadlineChange
@@ -237,7 +235,7 @@ export function ReviewTimelineTable({ sop, content, mainAuthorOnly = false, rele
 
       {viewing && (
         <ReviewNotesDialog title={timeline.reason.title[viewing.type].replace('{name}', nameOf(viewing.reviewerId))}
-          notes={[viewing.note]}
+          notes={[viewing.note]} hideLabelFor={['removal', 'decline']}
           labels={internalReviewEn.panel.table.notes} closeLabel={internalReviewEn.panel.table.close} onClose={closeReason} />
       )}
     </>

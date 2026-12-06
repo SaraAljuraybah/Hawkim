@@ -42,11 +42,11 @@ describe('release 1 timeline scope', () => {
   it('shows everything while the constant is false', () => {
     flag.active = false
     expect(visibleTimelineEvents(timeline)).toEqual(timeline)
-    expect(rows(renderToStaticMarkup(<ReviewTimelineTable sop={sop} content={sopWorkflowEn} mainAuthorOnly releaseScoped />))).toBe(all.length)
+    expect(rows(renderToStaticMarkup(<ReviewTimelineTable sop={sop} content={sopWorkflowEn} releaseScoped />))).toBe(all.length)
   })
 
   it('limits only the release-scoped table (the author page)', () => {
-    expect(rows(renderToStaticMarkup(<ReviewTimelineTable sop={sop} content={sopWorkflowEn} mainAuthorOnly releaseScoped />))).toBe(shown.length)
+    expect(rows(renderToStaticMarkup(<ReviewTimelineTable sop={sop} content={sopWorkflowEn} releaseScoped />))).toBe(shown.length)
   })
 
   it('keeps the hidden types on the review page table while the constant is true', () => {
