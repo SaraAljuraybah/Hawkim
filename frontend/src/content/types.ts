@@ -2135,8 +2135,10 @@ export interface RequestHawkimContent {
     email: string
     phone: string
     approxUsers: string
-    /** A Google Maps link or website that isn't an https:// link. */
+    /** A website that isn't an https:// link. */
     url: string
+    /** A Google Maps link that isn't one (lib/organizationDetails.ts GOOGLE_MAPS_PATTERN). */
+    mapsUrl: string
     /** Both the address and the Google Maps link are empty (after Send Request). */
     addressGroup: string
     tooLong: string
@@ -2479,6 +2481,8 @@ export interface OrganizationProfileContent {
     required: { name: string; email: string; description: string; addressGroup: string }
     emailInvalid: string
     urlInvalid: string
+    /** A Google Maps link that isn't one (lib/organizationDetails.ts GOOGLE_MAPS_PATTERN). */
+    mapsUrlInvalid: string
     tooLong: string
   }
   failures: { forbidden: string; invalid: string; failed: string }

@@ -8,6 +8,7 @@ import {
   type OrganizationProfile,
 } from './organizationProfile'
 import { onOrganizationNameSaved } from './organizationSettings'
+import { organizationProfileEn } from '../content/organizationProfile.en'
 
 /*
  * Organization Profile as the browser reads and saves it. The rules are enforced and tested in the database
@@ -43,12 +44,28 @@ describe('the Organization Profile checks', () => {
 
   it('rejects an invalid email and links that do not start with https://', () => {
     expect(organizationProfileProblems({ ...valid, email: 'info@' })).toEqual({ email: 'email' })
-    expect(organizationProfileProblems({ ...valid, mapsUrl: 'maps.google.com' })).toEqual({ mapsUrl: 'url' })
+    expect(organizationProfileProblems({ ...valid, mapsUrl: 'maps.google.com' })).toEqual({ mapsUrl: 'mapsUrl' })
     expect(organizationProfileProblems({ ...valid, website: 'ftp://riyadh-pharma.test' })).toEqual({ website: 'url' })
     expect(organizationProfileProblems({ ...valid, website: 'https://riyadh pharma.test' })).toEqual({ website: 'url' })
-    expect(organizationProfileProblems({ ...valid, mapsUrl: 'http://maps.app.goo.gl/abc' })).toEqual({ mapsUrl: 'url' })
+    expect(organizationProfileProblems({ ...valid, mapsUrl: 'http://maps.app.goo.gl/abc' })).toEqual({ mapsUrl: 'mapsUrl' })
     expect(organizationProfileProblems({ ...valid, website: 'http://riyadh-pharma.test' })).toEqual({ website: 'url' })
     expect(organizationProfileProblems({ ...valid, mapsUrl: 'HTTPS://maps.app.goo.gl/abc' })).toEqual({})
+  })
+
+  it('takes only Google Maps links in the Google Maps field (PBI 13)', () => {
+    for (const link of [
+      'https://www.google.com/maps/place/Riyadh', 'https://google.com/maps?q=riyadh', 'https://www.google.com/maps',
+      'https://www.google.com.sa/maps/@24.7,46.6,12z', 'https://google.sa/maps', 'https://www.google.co.uk/maps/place/London',
+      'https://maps.google.com', 'https://maps.google.com/?q=riyadh', 'https://maps.app.goo.gl/AbC123', 'https://goo.gl/maps/AbC123',
+      'HTTPS://WWW.GOOGLE.COM/MAPS',
+    ]) expect(organizationProfileProblems({ ...valid, mapsUrl: link }), link).toEqual({})
+    for (const link of [
+      'https://www.youtube.com/watch?v=abc', 'https://www.google.com/search?q=maps', 'https://www.google.com/mapsfake',
+      'https://google.com.evil.example/maps', 'https://evil.example/google.com/maps', 'https://maps.google.com.evil.example',
+      'https://maps.app.goo.gl/', 'https://goo.gl/abc', 'https://maps.apple.com/?q=riyadh', 'http://www.google.com/maps',
+      'https://www.google.com/maps/place/Riyadh Pharma',
+    ]) expect(organizationProfileProblems({ ...valid, mapsUrl: link }), link).toEqual({ mapsUrl: 'mapsUrl' })
+    expect(organizationProfileEn.errors.mapsUrlInvalid).toBe('Enter a Google Maps link.')
   })
 
   it('rejects values that are too long', () => {

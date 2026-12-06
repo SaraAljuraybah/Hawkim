@@ -193,6 +193,7 @@ function problemText(key: OrganizationProfileErrorKey, problem: OrganizationProf
   if (problem === 'required') return content.errors.required[key as keyof typeof content.errors.required]
   if (problem === 'email') return content.errors.emailInvalid
   if (problem === 'url') return content.errors.urlInvalid
+  if (problem === 'mapsUrl') return content.errors.mapsUrlInvalid
   return content.errors.tooLong.replace('{max}', String(ORGANIZATION_PROFILE_MAX[key]))
 }
 

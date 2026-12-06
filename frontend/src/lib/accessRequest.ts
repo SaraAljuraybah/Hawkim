@@ -17,7 +17,7 @@ export type RequestField =
 export type RequestValues = Record<RequestField, string>
 /** Where a problem shows: a field, or the Address group (Address and Google Maps link both empty). */
 export type RequestErrorKey = RequestField | 'addressGroup'
-export type FieldProblem = 'required' | 'email' | 'phone' | 'approxUsers' | 'url' | 'tooLong'
+export type FieldProblem = 'required' | 'email' | 'phone' | 'approxUsers' | 'url' | 'mapsUrl' | 'tooLong'
 
 /** The problems in the form's order (focus goes to the first); the Address group comes before its two fields. */
 export const REQUEST_ERROR_ORDER: readonly RequestErrorKey[] = [

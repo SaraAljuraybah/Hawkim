@@ -7,6 +7,9 @@ export const esc = (s: string) =>
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** A link as the Organization Profile takes it: https:// and a host with a dot, no spaces. */
 export const HTTPS_LINK = /^https:\/\/[^\s/?#]+\.[^\s]*$/i
+/** A Google Maps link, as is_google_maps_link (20261206140000) and the website's GOOGLE_MAPS_PATTERN check it. */
+export const GOOGLE_MAPS_LINK =
+  /^https:\/\/(?:(?:www\.)?google\.(?:com|[a-z]{2}|com?\.[a-z]{2})\/maps(?:[/?#]\S*)?|maps\.google\.com(?:[/?#]\S*)?|maps\.app\.goo\.gl\/\S+|goo\.gl\/maps(?:[/?#]\S*)?)$/i
 
 /** A Saudi mobile number as +9665XXXXXXXX (the profiles.phone format), or undefined. */
 export function normalizePhone(input: string): string | undefined {
@@ -48,7 +51,7 @@ export function validateForm(input: Record<string, unknown>): { form: RequestFor
   if ((!organizationAddress && !organizationMapsUrl) || organizationAddress.length > 300 || /\p{Cc}/u.test(organizationAddress)) {
     invalid.push("organizationAddress")
   }
-  if (organizationMapsUrl && !link(organizationMapsUrl)) invalid.push("organizationMapsUrl")
+  if (organizationMapsUrl && (organizationMapsUrl.length > 2048 || !GOOGLE_MAPS_LINK.test(organizationMapsUrl))) invalid.push("organizationMapsUrl")
   if (organizationWebsite && !link(organizationWebsite)) invalid.push("organizationWebsite")
   if (!organizationDescription || organizationDescription.length > 1000) invalid.push("organizationDescription")
   if (!Number.isInteger(approxUsers) || approxUsers < 1 || approxUsers > 100000) invalid.push("approxUsers")

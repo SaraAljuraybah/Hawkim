@@ -45,6 +45,7 @@ export const requestHawkimEn: RequestHawkimContent = {
     phone: 'Enter the 8 digits after +9665.',
     approxUsers: 'Enter a whole number from 1 to 100000.',
     url: 'Enter a full link starting with https://, e.g. https://www.example.com.',
+    mapsUrl: 'Enter a Google Maps link.',
     addressGroup: 'Enter an address or a Google Maps link.',
     tooLong: 'This is too long.',
     organizationTaken: 'An organization with this name already exists.',

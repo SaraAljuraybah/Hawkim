@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { detailsTable, validateForm, type RequestForm } from '../../../supabase/functions/access-requests/form.ts'
+import { detailsTable, GOOGLE_MAPS_LINK, validateForm, type RequestForm } from '../../../supabase/functions/access-requests/form.ts'
+import { GOOGLE_MAPS_PATTERN } from '../lib/organizationDetails'
 import formSource from '../../../supabase/functions/access-requests/form.ts?raw'
 import singleFileSource from '../../../supabase/functions/access-requests/access-requests-single-file.ts?raw'
 import indexSource from '../../../supabase/functions/access-requests/index.ts?raw'
@@ -67,6 +68,18 @@ describe('the access-requests Edge Function: the organization’s details', () =
     expect(invalid({ organizationWebsite: 'http://riyadhpharma.example' })).toEqual(['organizationWebsite'])
     expect(invalid({ organizationWebsite: 'riyadhpharma.example' })).toEqual(['organizationWebsite'])
     expect(invalid({ organizationWebsite: 'https://riyadhpharma.example', organizationMapsUrl: 'HTTPS://maps.google.com/?q=r' })).toEqual([])
+  })
+
+  it('takes only Google Maps links in the Google Maps field, as the website and the database (PBI 13)', () => {
+    expect(invalid({ organizationMapsUrl: 'https://www.youtube.com/watch?v=abc' })).toEqual(['organizationMapsUrl'])
+    expect(invalid({ organizationMapsUrl: 'https://google.com.evil.example/maps' })).toEqual(['organizationMapsUrl'])
+    expect(invalid({ organizationMapsUrl: 'https://www.google.com.sa/maps/place/Riyadh' })).toEqual([])
+    expect(invalid({ organizationMapsUrl: 'https://maps.app.goo.gl/AbC123' })).toEqual([])
+    expect(invalid({ organizationMapsUrl: 'https://goo.gl/maps/AbC123' })).toEqual([])
+    // The same pattern in the dashboard's single file and in the website.
+    expect(GOOGLE_MAPS_LINK.source).toBe(GOOGLE_MAPS_PATTERN.source)
+    expect(singleFileSource).toContain(`const GOOGLE_MAPS_LINK =
+  /${GOOGLE_MAPS_PATTERN.source}/i`)
   })
 
   it('keeps the real Website apart from the hidden field for bots (`website`)', () => {

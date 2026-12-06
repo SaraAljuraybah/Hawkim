@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { failureField, liveProblem, normalizePhone, REQUEST_ERROR_ORDER, requestProblems, reviewDetails, type RequestValues } from './accessRequest'
 import type { AccessRequestView } from '../services/accessRequests'
+import { requestHawkimEn } from '../content/accessRequest.en'
 
 const details = {
   organizationEmail: 'info@riyadhpharma.example', organizationAddress: 'King Fahd Road, Riyadh', organizationMapsUrl: '',
@@ -57,7 +58,7 @@ describe('Request Hawkim live checks (on leaving a field, and while its error sh
 
   it('shows a wrong organization email, link or a value that is too long at once', () => {
     expect(liveProblem('organizationEmail', { ...filled, organizationEmail: 'info@' })).toBe('email')
-    expect(liveProblem('organizationMapsUrl', { ...filled, organizationMapsUrl: 'maps.google.com' })).toBe('url')
+    expect(liveProblem('organizationMapsUrl', { ...filled, organizationMapsUrl: 'maps.google.com' })).toBe('mapsUrl')
     expect(liveProblem('organizationWebsite', { ...filled, organizationWebsite: 'http://org.sa' })).toBe('url')
     expect(liveProblem('organizationAddress', { ...filled, organizationAddress: 'a'.repeat(301) })).toBe('tooLong')
     expect(liveProblem('organizationDescription', { ...filled, organizationDescription: 'd'.repeat(1001) })).toBe('tooLong')
@@ -75,7 +76,14 @@ describe('Request Hawkim: the organization’s details, with the Organization Pr
     expect(requestProblems({ ...valid, organizationWebsite: '' })).toEqual({})
     expect(requestProblems({ ...valid, organizationWebsite: 'https://riyadhpharma.example' })).toEqual({})
     expect(requestProblems({ ...valid, organizationWebsite: 'http://riyadhpharma.example' })).toEqual({ organizationWebsite: 'url' })
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'http://maps.google.com' })).toEqual({ organizationMapsUrl: 'url' })
+    expect(requestProblems({ ...valid, organizationMapsUrl: 'http://maps.google.com' })).toEqual({ organizationMapsUrl: 'mapsUrl' })
+  })
+
+  it('takes only Google Maps links in the Google Maps field, as the Organization Profile (PBI 13)', () => {
+    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://www.google.com.sa/maps/place/Riyadh' })).toEqual({})
+    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://maps.app.goo.gl/AbC123' })).toEqual({})
+    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://www.youtube.com/watch?v=abc' })).toEqual({ organizationMapsUrl: 'mapsUrl' })
+    expect(requestHawkimEn.errors.mapsUrl).toBe('Enter a Google Maps link.')
   })
 
   it('has the same limits as the Organization Profile', () => {

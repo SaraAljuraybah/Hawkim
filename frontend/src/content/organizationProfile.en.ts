@@ -42,6 +42,7 @@ export const organizationProfileEn: OrganizationProfileContent = {
     },
     emailInvalid: 'Enter a valid email address, e.g. name@example.com.',
     urlInvalid: 'Enter a full link starting with https://, e.g. https://www.example.com.',
+    mapsUrlInvalid: 'Enter a Google Maps link.',
     tooLong: 'Use {max} characters or fewer.',
   },
   failures: {
