@@ -13,6 +13,9 @@ The public **Request Hawkim** form (`/request-hawkim`) and the Hawkim team's **r
    and emails a **Set your password** link (to `/reset-password`); **Reject** tells the requester.
    One project holds any number of organizations (20261117130000). An email that already has an account
    in any organization is refused (`409 email_in_use`): one account belongs to one organization.
+   So is an email whose earlier request was already accepted, even if that account was later deleted
+   (`20261206120000`). Emails are compared ignoring case and surrounding spaces; `+tag` and dot
+   variants are different emails.
    `ADMIN_DEPARTMENT` is no longer used.
 
 One request per organization and per email (`20261202130000`): a request is refused when any earlier
