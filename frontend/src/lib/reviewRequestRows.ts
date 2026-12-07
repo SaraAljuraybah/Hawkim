@@ -33,12 +33,14 @@ export function timelineReason(event: TimelineEvent): { type: ReasonEventType; r
 }
 
 /**
- * The rows of a version's table: every request, except an expired one the reviewer has a newer
- * request after (Send Again). Declined and removed rows stay, for their reasons and comments.
- * Display only: the requests themselves don't change.
+ * The rows of a version's table: every request, except a removed one (the removal stays in the
+ * Review Timeline) and an expired one the reviewer has a newer request after (Send Again). Declined
+ * rows stay. Display only: the requests themselves don't change, and the checks that read them
+ * (Submit for Approval, Send Again, Remove) still see every request.
  */
 export function visibleReviewRequests(round: InternalReviewRound): InternalReviewerAssignment[] {
-  return round.assignments.filter((request) => request.decision !== 'expired' || latestAssignmentOf(round, request.userId) === request)
+  return round.assignments.filter((request) => request.decision !== 'removed' &&
+    (request.decision !== 'expired' || latestAssignmentOf(round, request.userId) === request))
 }
 
 /** The Response Date column: when the reviewer accepted or declined the request. */

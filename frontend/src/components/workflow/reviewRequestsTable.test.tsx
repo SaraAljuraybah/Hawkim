@@ -53,17 +53,18 @@ describe('Reviewers table on the author SOP page', () => {
     expect(html).toContain('xl:hidden')
   })
 
-  it('shows every request, with lighter text only where the reviewer is no longer taking part', () => {
+  it('shows every request but removed ones, with lighter text only where the reviewer is no longer taking part', () => {
     let sop = started()
     const round = currentInternalRound(sop)!
     sop = acceptInternalReview(sop, 'alpha', round.id, request(sop, 'alpha').id, env())
     sop = declineInternalReview(sop, 'beta', round.id, request(sop, 'beta').id, 'On leave', env())
     sop = removeInternalReviewer(sop, 'author', round.id, request(sop, 'gamma').id, 'Not needed', env())
     const html = render(sop)
-    for (const label of ['Accepted', 'Declined', 'Removed']) expect(table(html)).toContain(`</span>${label}</span>`)
+    for (const label of ['Accepted', 'Declined']) expect(table(html)).toContain(`</span>${label}</span>`)
+    expect(html).not.toContain('</span>Removed</span>')
+    expect(html).not.toContain('Reviewer Gamma')
     expect(row(html, 'Reviewer Alpha')).toContain('text-maroon')
     expect(table(html)).toMatch(/<tr class="text-text-gray"><th scope="row"[^>]*>(?:<button[^>]*>)?Reviewer Beta/)
-    expect(table(html)).toMatch(/<tr class="text-text-gray"><th scope="row"[^>]*>(?:<button[^>]*>)?Reviewer Gamma/)
   })
 
   it('keeps every row of a declined reviewer asked again; the decline reason is in the Review Timeline', () => {
@@ -78,12 +79,27 @@ describe('Reviewers table on the author SOP page', () => {
     expect(html).not.toContain('On leave')
     expect(html.match(/<li class="rounded-lg border border-beige p-4">/g)).toHaveLength(4)
   })
-  it('keeps every row of a removed reviewer asked again', () => {
+  it('shows only the new request of a removed reviewer asked again (PBI 12)', () => {
     let sop = started()
     sop = removeInternalReviewer(sop, 'author', currentInternalRound(sop)!.id, request(sop, 'alpha').id, 'Not needed', env())
     sop = addInternalReviewers(sop, 'author', { reviewerIds: ['alpha'] }, env())
-    expect(table(render(sop)).match(/<th scope="row"[^>]*>(?:<button[^>]*>)?Reviewer Alpha/g)).toHaveLength(2)
-    expect(table(render(sop))).toContain('</span>Removed</span>')
+    const html = render(sop)
+    expect(table(html).match(/<th scope="row"[^>]*>(?:<button[^>]*>)?Reviewer Alpha/g)).toHaveLength(1)
+    expect(row(html, 'Reviewer Alpha')).toContain('</span>Pending</span>')
+    expect(html).not.toContain('</span>Removed</span>')
+    // The removed request stays in the data, and the removal in the Review Timeline.
+    const round = currentInternalRound(sop)!
+    expect(round.assignments.filter((item) => item.userId === 'alpha').map((item) => item.decision)).toEqual(['removed', 'pending'])
+    expect(sop.timeline.filter((event) => event.type === 'reviewer-removed')).toHaveLength(1)
+  })
+
+  it('leaves out a version whose every request was removed, and shows the empty state when none is left', () => {
+    let sop = startInternalReview(draft(), 'author', '4.0', { reviewerIds: ['alpha'] }, env())
+    sop = removeInternalReviewer(sop, 'author', currentInternalRound(sop)!.id, request(sop, 'alpha').id, 'Not needed', env())
+    const html = render(sop)
+    expect(html).not.toContain('<table')
+    expect(html).not.toContain('Version 1')
+    expect(html).toContain('No active reviewers.')
   })
 
   it('keeps — before acceptance, then shows the due date and the decision date', () => {
@@ -115,8 +131,8 @@ describe('Reviewers table on the author SOP page', () => {
     expect(button(html, 'Reviewer Alpha', 'Remove Reviewer Alpha from this review')).not.toContain('aria-disabled="true"')
     expect(button(html, 'Reviewer Beta', 'Remove Reviewer Beta from this review')).toContain('aria-disabled="true"')
     expect(row(html, 'Reviewer Beta')).toContain('This reviewer declined the request.')
-    expect(button(html, 'Reviewer Gamma', 'Remove Reviewer Gamma from this review')).toContain('aria-disabled="true"')
-    expect(row(html, 'Reviewer Gamma')).toContain('Already removed.')
+    // A removed request has no row any more.
+    expect(html).not.toContain('Reviewer Gamma')
     // Co-authors don't see the author actions at all.
     expect(render(sop, false)).not.toContain('from this review')
   })
@@ -177,7 +193,7 @@ describe('Reviewers table on the author SOP page', () => {
     let sop = removeInternalReviewer(begun, 'author', round.id, request(begun, 'alpha').id, 'Not needed', env())
     sop = declineInternalReview(sop, 'beta', round.id, request(sop, 'beta').id, 'On leave', env())
     const html = render(sop)
-    expect(row(html, 'Reviewer Alpha')).toContain('This reviewer was removed.')
+    expect(html).not.toContain('Reviewer Alpha')
     expect(row(html, 'Reviewer Beta')).toContain('This reviewer declined the request.')
     const expired = expireUnanswered(acceptInternalReview(begun, 'gamma', round.id, request(begun, 'gamma').id, env()), Date.parse(endOfRiyadhDay(request(begun, 'alpha').responseDueDate!)))
     expect(row(render(expired), 'Reviewer Alpha')).toContain('This request expired. Use Send Again instead.')
@@ -259,14 +275,14 @@ describe('an expired request in the table', () => {
     expect(table(html).match(/<th scope="row"[^>]*>(?:<button[^>]*>)?Reviewer Alpha/g)).toHaveLength(1)
     expect(row(html, 'Reviewer Alpha')).toContain('</span>Declined</span>')
   })
-  it('keeps the latest row of a reviewer who was not asked again', () => {
+  it('keeps the latest row of a reviewer who was not asked again, except a removed one', () => {
     let sop = started()
     const round = currentInternalRound(sop)!
     sop = declineInternalReview(sop, 'alpha', round.id, request(sop, 'alpha').id, 'On leave', env())
     sop = removeInternalReviewer(sop, 'author', round.id, request(sop, 'beta').id, 'Not needed', env())
     const html = render(sop)
     expect(row(html, 'Reviewer Alpha')).toContain('</span>Declined</span>')
-    expect(row(html, 'Reviewer Beta')).toContain('</span>Removed</span>')
+    expect(html).not.toContain('Reviewer Beta')
     expect(row(html, 'Reviewer Gamma')).toContain('</span>Pending</span>')
   })
   it('shows a reviewer once per version, so another version keeps its own row', () => {
@@ -332,10 +348,9 @@ describe('reviewer names open their Profile Preview', () => {
     let sop = removeInternalReviewer(begun, 'author', round.id, request(begun, 'alpha').id, 'Not needed', env())
     sop = declineInternalReview(sop, 'beta', round.id, request(sop, 'beta').id, 'On leave', env())
     const html = render(sop)
-    // Removed and Declined rows: still a button, in the row's lighter text (the button inherits it).
-    for (const name of ['Reviewer Alpha', 'Reviewer Beta']) {
-      expect(table(html)).toMatch(new RegExp(`<tr class="text-text-gray"><th scope="row"[^>]*><button type="button" aria-haspopup="dialog" aria-label="View ${name}’s profile"`))
-    }
+    // A Declined row: still a button, in the row's lighter text (the button inherits it). Removed rows aren't shown.
+    expect(table(html)).toMatch(/<tr class="text-text-gray"><th scope="row"[^>]*><button type="button" aria-haspopup="dialog" aria-label="View Reviewer Beta’s profile"/)
+    expect(html).not.toContain('Reviewer Alpha')
     const expired = expireUnanswered(acceptInternalReview(begun, 'gamma', round.id, request(begun, 'gamma').id, env()), Date.parse(endOfRiyadhDay(request(begun, 'alpha').responseDueDate!)))
     expect(nameButton(render(expired), 'Reviewer Alpha')).toHaveLength(2)
     const older: Sop = { ...begun, version: '2', internalReviewRounds: [round, { ...round, id: 'second', version: '2', assignments: [] }] }

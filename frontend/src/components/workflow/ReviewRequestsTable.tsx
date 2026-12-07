@@ -37,9 +37,9 @@ function Timestamp({ value, format }: { value?: string; format: (value: string) 
 }
 
 /**
- * The review requests of the SOP, one table per version, newest first (the author's SOP page). An
- * expired request that was sent again is left out (see visibleReviewRequests); every other request
- * shows. The newest version starts expanded and the older ones collapsed. Requests no longer taking
+ * The review requests of the SOP, one table per version, newest first (the author's SOP page). A
+ * removed request, and an expired request that was sent again, are left out (see visibleReviewRequests);
+ * every other request shows. The newest version starts expanded and the older ones collapsed. Requests no longer taking
  * part use lighter text. For the main author, each action has its own column: Send Again, Edit and
  * Delete, shown on every row and disabled, with the reason as their tooltip, when they don't apply.
  * Review comments and reasons open from the Review Timeline's Preview column. A table from xl up
@@ -53,7 +53,8 @@ export function ReviewRequestsTable({ sop, removeBlocked, onRemove, authorAction
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const [preview, setPreview] = useState<StaffProfilePreviewPerson>()
   const previewOpener = useRef<HTMLButtonElement | null>(null)
-  const rounds = [...(sop.internalReviewRounds ?? [])].reverse()
+  // A version whose every request was removed has no rows left, so it isn't listed.
+  const rounds = [...(sop.internalReviewRounds ?? [])].reverse().filter((round) => visibleReviewRequests(round).length > 0)
 
   function closePreview() {
     setPreview(undefined)

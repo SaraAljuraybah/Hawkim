@@ -6,6 +6,7 @@ import type { InternalReviewerAssignment, InternalReviewRound, Sop } from '../..
 import { deadlineEditBlocker, removeBlocker, resendBlocker, REVIEW_TEXT_MAX } from '../../lib/internalReview'
 import { latestAssignmentOf, RequestNotResendableError, ReviewerOrderError } from '../../lib/internalReviewStatus'
 import { fixedResponseDueDate } from '../../lib/fixedResponseDeadline'
+import { visibleReviewRequests } from '../../lib/reviewRequestRows'
 import { formatDate } from '../../lib/format'
 import { useDepartments } from '../../state/departmentsContext'
 import { useSops } from '../../state/sopsContext'
@@ -64,6 +65,8 @@ export function InternalReviewPanel({ sop, canRemove, inactive = false, table = 
   const requests = rounds.flatMap((round) => round.assignments.map((assignment) => ({ round, assignment })))
   const requestsOf = (userId: string) => requests.filter((item) => item.assignment.userId === userId)
   const reviewerIds = [...new Set(requests.map((item) => item.assignment.userId))]
+  // The table leaves removed requests out (the Review Timeline keeps the removal): with none left, the empty state shows.
+  const tableRows = table && rounds.some((round) => visibleReviewRequests(round).length > 0)
   function askToRemove(round: InternalReviewRound, assignment: InternalReviewerAssignment, trigger: HTMLButtonElement) {
     triggerRef.current = trigger
     setTarget({ roundId: round.id, assignment })
@@ -105,13 +108,13 @@ export function InternalReviewPanel({ sop, canRemove, inactive = false, table = 
     {children}
     {/* Announced to screen readers only; the list itself shows the change. */}
     <div role="status" className="sr-only">{message}</div>
-    {!reviewerIds.length && !legacyReviewers.length && <p className="text-sm text-text-gray">{text.panel.noActive}</p>}
+    {(table ? !tableRows : !reviewerIds.length) && !legacyReviewers.length && <p className="text-sm text-text-gray">{text.panel.noActive}</p>}
     {legacyReviewers.length > 0 && <ul className="space-y-4">{legacyReviewers.map((reviewer) => <li key={reviewer.userId} className="rounded-lg border border-beige p-4">
       <h3 className="mb-2 text-base font-semibold text-maroon">{nameOf(reviewer.userId)}</h3>
       <DecisionBadge decision={reviewer.decision} labels={sopWorkflowEn.people.decisions} />
       <ReviewerDeadline sop={sop} reviewer={reviewer} content={sopWorkflowEn.reviewerDeadline} showQueue inactive={inactive} />
     </li>)}</ul>}
-    {table && requests.length > 0 && <ReviewRequestsTable sop={sop} onRemove={askToRemove}
+    {tableRows && <ReviewRequestsTable sop={sop} onRemove={askToRemove}
       removeBlocked={(round, assignment) => { const blocker = inactive ? 'closed' : removeBlocker(sop, round, assignment); return blocker && text.panel.table.removeBlocked[blocker] }}
       authorActions={canRemove}
       deadlineBlocked={(round, assignment) => { const blocker = inactive ? 'closed' : deadlineEditBlocker(sop, round, assignment); return blocker && text.panel.table.editBlocked[blocker] }}
