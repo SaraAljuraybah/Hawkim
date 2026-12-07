@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detailsTable, GOOGLE_MAPS_LINK, validateForm, type RequestForm } from '../../../supabase/functions/access-requests/form.ts'
+import { detailsTable, GOOGLE_MAPS_LINK, sameEmails, validateForm, type RequestForm } from '../../../supabase/functions/access-requests/form.ts'
 import { GOOGLE_MAPS_PATTERN } from '../lib/organizationDetails'
 import formSource from '../../../supabase/functions/access-requests/form.ts?raw'
 import singleFileSource from '../../../supabase/functions/access-requests/access-requests-single-file.ts?raw'
@@ -89,6 +89,17 @@ describe('the access-requests Edge Function: the organization’s details', () =
     expect(indexSource).toContain('p_organization_website: f.organizationWebsite')
   })
 
+  it('refuses an organization email that is the contact person’s, ignoring case and spaces (PBI 1)', () => {
+    const form = (values: Record<string, unknown>) => (validateForm({ ...valid, ...values }) as { form: RequestForm }).form
+    expect(sameEmails(form({}))).toBe(false)
+    expect(sameEmails(form({ organizationEmail: ' LAMA@riyadhpharma.EXAMPLE ' }))).toBe(true)
+    // Before the database is called, and again when the database refuses it.
+    const line = 'if (sameEmails(f)) return fail(400, "organization_email_same")'
+    expect(indexSource.indexOf(line)).toBeGreaterThan(-1)
+    expect(indexSource.indexOf(line)).toBeLessThan(indexSource.indexOf('rpc<string>("submit_access_request"'))
+    expect(indexSource).toContain('if (e instanceof DbError && e.message === "organization_email_same") return fail(400, "organization_email_same")')
+  })
+
   it('lists them in the team’s email, with the contact person’s email named as such', () => {
     const form = (validateForm({ ...valid, organizationWebsite: 'https://riyadhpharma.example' }) as { form: RequestForm }).form
     const html = detailsTable(form)
@@ -117,7 +128,7 @@ describe('the single-file copy of the function (pasted in the dashboard)', () =>
     return text.slice(from, text.indexOf(end, from) + end.length)
   }
 
-  it.each(['validateForm', 'detailsTable', 'normalizePhone'])('has the same %s as form.ts', (name) => {
+  it.each(['validateForm', 'detailsTable', 'normalizePhone', 'sameEmails'])('has the same %s as form.ts', (name) => {
     expect(source(formSource, name).length).toBeGreaterThan(50)
     expect(source(singleFileSource, name)).toBe(source(formSource, name))
   })
@@ -131,6 +142,8 @@ describe('the single-file copy of the function (pasted in the dashboard)', () =>
     for (const line of [
       'p_organization_description: f.organizationDescription,',
       'if (e instanceof DbError && e.message === "invalid_organization_details") return fail(400, "invalid")',
+      'if (sameEmails(f)) return fail(400, "organization_email_same")',
+      'if (e instanceof DbError && e.message === "organization_email_same") return fail(400, "organization_email_same")',
       'organizationDescription: r.organization_description,',
     ]) {
       expect(indexSource).toContain(line)

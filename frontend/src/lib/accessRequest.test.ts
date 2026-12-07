@@ -94,6 +94,17 @@ describe('Request Hawkim: the organization’s details, with the Organization Pr
     expect(requestProblems({ ...valid, organizationWebsite: `https://${'w'.repeat(2037)}.com` })).toEqual({ organizationWebsite: 'tooLong' })
   })
 
+  it('refuses an organization email that is the contact person’s email, ignoring case and spaces (PBI 1)', () => {
+    expect(requestProblems({ ...valid, organizationEmail: valid.email })).toEqual({ organizationEmail: 'sameEmail' })
+    expect(requestProblems({ ...valid, organizationEmail: '  LAMA@RiyadhPharma.example ', email: 'lama@riyadhpharma.example  ' })).toEqual({ organizationEmail: 'sameEmail' })
+    expect(liveProblem('organizationEmail', { ...valid, organizationEmail: valid.email })).toBe('sameEmail')
+    expect(requestHawkimEn.errors.sameEmail).toBe('The organization email must be different from your email.')
+    // Another address is fine; an invalid or empty one keeps its own problem.
+    expect(requestProblems({ ...valid, organizationEmail: 'info@riyadhpharma.example' })).toEqual({})
+    expect(requestProblems({ ...valid, organizationEmail: '', email: '' })).toEqual({ organizationEmail: 'required', email: 'required' })
+    expect(requestProblems({ ...valid, organizationEmail: 'lama', email: 'lama' })).toEqual({ organizationEmail: 'email', email: 'email' })
+  })
+
   it('checks in the form\'s order: the organization (the Address group before its two boxes), then the contact person (focus goes to the first problem)', () => {
     expect(REQUEST_ERROR_ORDER).toEqual([
       'organization', 'organizationEmail', 'addressGroup', 'organizationAddress', 'organizationMapsUrl',
@@ -113,6 +124,10 @@ describe('a refused Send Request', () => {
 
   it('puts "email already registered" on the Email field (focus moves there)', () => {
     expect(failureField('email-registered')).toEqual({ field: 'email', error: 'emailRegistered' })
+  })
+
+  it('puts "must be different" on the Organization email field (focus moves there)', () => {
+    expect(failureField('organization-email-same')).toEqual({ field: 'organizationEmail', error: 'sameEmail' })
   })
 
   it('leaves every other refusal above the form', () => {

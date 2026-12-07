@@ -2150,6 +2150,8 @@ export interface RequestHawkimContent {
     emailTaken: string
     /** On the Email field after Send Request: an account (any organization, deactivated included) has this email. */
     emailRegistered: string
+    /** On the Organization email field: it is the same as the contact person's email (ignoring case and spaces). */
+    sameEmail: string
     notConnected: string
     failed: string
   }

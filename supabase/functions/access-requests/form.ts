@@ -63,6 +63,14 @@ export function validateForm(input: Record<string, unknown>): { form: RequestFor
   } }
 }
 
+/**
+ * Whether the organization email is the contact person's email, ignoring case and spaces (PBI 1). Refused as
+ * organization_email_same, as submit_access_request does (20261207120000).
+ */
+export function sameEmails(f: Pick<RequestForm, "email" | "organizationEmail">): boolean {
+  return f.organizationEmail.trim().toLowerCase() === f.email.trim().toLowerCase()
+}
+
 /** The request's details in the review email; Position only when the applicant gave one. */
 export function detailsTable(f: RequestForm): string {
   const row = (label: string, value: string) =>

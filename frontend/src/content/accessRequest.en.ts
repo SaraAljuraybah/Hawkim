@@ -51,6 +51,7 @@ export const requestHawkimEn: RequestHawkimContent = {
     organizationTaken: 'An organization with this name already exists.',
     emailTaken: 'A request with this email already exists.',
     emailRegistered: 'This email is already registered with an organization on Hawkim.',
+    sameEmail: 'The organization email must be different from your email.',
     notConnected: "Couldn't reach Hawkim. Check your internet connection and try again.",
     failed: 'Your request could not be sent. Please try again.',
   },

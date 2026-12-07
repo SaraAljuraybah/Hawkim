@@ -16,9 +16,9 @@
 //   supabase functions deploy access-requests --no-verify-jwt
 
 import { renderEmail } from "../send-email/templates.ts"
-import { detailsTable, esc, normalizePhone, type RequestForm, validateForm } from "./form.ts"
+import { detailsTable, esc, normalizePhone, type RequestForm, sameEmails, validateForm } from "./form.ts"
 
-export { detailsTable, normalizePhone, validateForm, type RequestForm }
+export { detailsTable, normalizePhone, sameEmails, validateForm, type RequestForm }
 
 const env = (name: string, fallback = "") => Deno.env.get(name) ?? fallback
 const CORS = {
@@ -108,6 +108,8 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
   const checked = validateForm(input)
   if ("invalid" in checked) return fail(400, "invalid", { fields: checked.invalid })
   const f = checked.form
+  // PBI 1: the organization email must be different from the contact person's (the website shows it on that field).
+  if (sameEmails(f)) return fail(400, "organization_email_same")
   const token = newToken()
   let id: string
   try {
@@ -124,6 +126,8 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
     if (e instanceof DbError && e.message === "email_taken") return fail(409, "email_taken")
     // 20261206130000: the email already belongs to an account (any organization, deactivated included).
     if (e instanceof DbError && e.message === "email_registered") return fail(409, "email_registered")
+    // 20261207120000: the database checks the two emails again.
+    if (e instanceof DbError && e.message === "organization_email_same") return fail(400, "organization_email_same")
     // The database checks the organization's details again (validateForm checked them first).
     if (e instanceof DbError && e.message === "invalid_organization_details") return fail(400, "invalid")
     console.error("access-requests: submit failed:", e instanceof Error ? e.message : e)

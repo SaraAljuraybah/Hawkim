@@ -122,6 +122,7 @@ export function RequestHawkimPage() {
       'organization-taken': content.errors.organizationTaken,
       'email-taken': content.errors.emailTaken,
       'email-registered': content.errors.emailRegistered,
+      'organization-email-same': content.errors.sameEmail,
       'not-connected': content.errors.notConnected,
       failed: content.errors.failed,
     }

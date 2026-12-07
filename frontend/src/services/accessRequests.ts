@@ -47,8 +47,9 @@ async function call<T>(body: Record<string, unknown>): Promise<Result<T>> {
 /**
  * `organization-taken` / `email-taken`: an earlier request (whatever its status) already has this organization name / contact email.
  * `email-registered`: the contact email already belongs to an account (any organization, deactivated included).
+ * `organization-email-same`: the organization email is the contact email (ignoring case and spaces).
  */
-export type SubmitFailure = 'invalid' | 'organization-taken' | 'email-taken' | 'email-registered' | 'not-connected' | 'failed'
+export type SubmitFailure = 'invalid' | 'organization-taken' | 'email-taken' | 'email-registered' | 'organization-email-same' | 'not-connected' | 'failed'
 
 /** Sends the Request Hawkim form. `website` is a hidden field that only bots fill in. */
 export async function submitAccessRequest(values: RequestValues, website = ''): Promise<{ ok: true } | { ok: false; reason: SubmitFailure }> {
@@ -73,6 +74,7 @@ export async function submitAccessRequest(values: RequestValues, website = ''): 
   if (result.error === 'organization_taken') return { ok: false, reason: 'organization-taken' }
   if (result.error === 'email_taken') return { ok: false, reason: 'email-taken' }
   if (result.error === 'email_registered') return { ok: false, reason: 'email-registered' }
+  if (result.error === 'organization_email_same') return { ok: false, reason: 'organization-email-same' }
   return { ok: false, reason: result.error === 'not-connected' ? 'not-connected' : 'failed' }
 }
 

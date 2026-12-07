@@ -17,7 +17,8 @@ export type RequestField =
 export type RequestValues = Record<RequestField, string>
 /** Where a problem shows: a field, or the Address group (Address and Google Maps link both empty). */
 export type RequestErrorKey = RequestField | 'addressGroup'
-export type FieldProblem = 'required' | 'email' | 'phone' | 'approxUsers' | 'url' | 'mapsUrl' | 'tooLong'
+/** `sameEmail`: the organization email is the contact person's email (PBI 1). */
+export type FieldProblem = 'required' | 'email' | 'phone' | 'approxUsers' | 'url' | 'mapsUrl' | 'tooLong' | 'sameEmail'
 
 /** The problems in the form's order (focus goes to the first); the Address group comes before its two fields. */
 export const REQUEST_ERROR_ORDER: readonly RequestErrorKey[] = [
@@ -45,7 +46,8 @@ export function normalizePhone(input: string): string | undefined {
 /**
  * The problem of each field (and of the Address group); empty when the form can be sent. The organization's
  * details follow the Organization Profile's rules (lib/organizationDetails.ts): the organization email and the
- * description are required, an address or a Google Maps link (at least one), the website optional.
+ * description are required, an address or a Google Maps link (at least one), the website optional. The
+ * organization email must be different from the contact person's email (ignoring case and spaces).
  */
 export function requestProblems(values: RequestValues): Partial<Record<RequestErrorKey, FieldProblem>> {
   const problems: Partial<Record<RequestErrorKey, FieldProblem>> = {}
@@ -62,6 +64,9 @@ export function requestProblems(values: RequestValues): Partial<Record<RequestEr
     const required = field === 'organizationEmail' || field === 'organizationDescription'
     const problem = required && !text(field) ? 'required' : organizationDetailProblem(profileField, values[field])
     if (problem) problems[field] = problem
+  }
+  if (!problems.organizationEmail && text('organizationEmail').toLowerCase() === text('email').toLowerCase()) {
+    problems.organizationEmail = 'sameEmail'
   }
   if (missingAddressAndMapsUrl(values.organizationAddress, values.organizationMapsUrl)) problems.addressGroup = 'required'
   const users = Number(text('approxUsers'))
@@ -83,13 +88,15 @@ export function liveProblem(field: RequestField, values: RequestValues): FieldPr
 
 /**
  * A refused Send Request that belongs to one field: its error shows there and focus moves to it (an
- * earlier request already has this organization name or this email, or an account already has this email). Other
+ * earlier request already has this organization name or this email, an account already has this email, or the
+ * organization email is the contact person's email). Other
  * refusals are shown above the form.
  */
-export function failureField(reason: string): { field: RequestField; error: 'organizationTaken' | 'emailTaken' | 'emailRegistered' } | undefined {
+export function failureField(reason: string): { field: RequestField; error: 'organizationTaken' | 'emailTaken' | 'emailRegistered' | 'sameEmail' } | undefined {
   if (reason === 'organization-taken') return { field: 'organization', error: 'organizationTaken' }
   if (reason === 'email-taken') return { field: 'email', error: 'emailTaken' }
   if (reason === 'email-registered') return { field: 'email', error: 'emailRegistered' }
+  if (reason === 'organization-email-same') return { field: 'organizationEmail', error: 'sameEmail' }
   return undefined
 }
 

@@ -23,6 +23,8 @@ request, whatever its status, has the same organization name (`409 organization_
 contact email (`409 email_taken`). There is no longer a limit of 3 requests per email in 24 hours.
 An email that already belongs to an account, in any organization and deactivated included, is refused
 too (`409 email_registered`, `20261206130000`), and again on Accept (`409 email_in_use`).
+The organization email must be different from the contact person's email, ignoring case and spaces
+(`400 organization_email_same`, checked here and in `submit_access_request` since `20261207120000`).
 
 ## Setup (once)
 
