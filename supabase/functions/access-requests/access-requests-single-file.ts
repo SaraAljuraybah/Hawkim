@@ -312,11 +312,12 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
   // PBI 1: the organization email must be different from the contact person's (the website shows it on that field).
   if (sameEmails(f)) return fail(400, "organization_email_same")
   const token = newToken()
+  const tokenHash = await sha256Hex(token)
   let id: string
   try {
     id = await rpc<string>("submit_access_request", {
       p_organization: f.organization, p_contact_name: f.contactName, p_job_title: f.jobTitle, p_email: f.email,
-      p_phone: f.phone, p_approx_users: f.approxUsers, p_message: f.message, p_token_hash: await sha256Hex(token),
+      p_phone: f.phone, p_approx_users: f.approxUsers, p_message: f.message, p_token_hash: tokenHash,
       p_organization_email: f.organizationEmail, p_organization_address: f.organizationAddress,
       p_organization_maps_url: f.organizationMapsUrl, p_organization_website: f.organizationWebsite,
       p_organization_description: f.organizationDescription,
@@ -346,6 +347,14 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
     }, reviewUrl))
   } catch (e) {
     console.error(`access-requests: team email for ${id} failed:`, e instanceof Error ? e.message : e)
+    // The team never got it: delete the request (20261208120000), so the same organization and email can send
+    // it again. If the delete fails too, the request stays (as before); the answer is the same.
+    try {
+      const deleted = await rpc<boolean>("delete_unsent_access_request", { p_id: id, p_token_hash: tokenHash })
+      if (!deleted) console.error(`access-requests: unsent request ${id} was not deleted (no longer pending)`)
+    } catch (d) {
+      console.error(`access-requests: deleting unsent request ${id} failed:`, d instanceof Error ? d.message : d)
+    }
     return fail(502, "email_failed")
   }
   try {
@@ -356,6 +365,7 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
       note: "If you didn’t request Hawkim, you can ignore this email.",
     }, null))
   } catch (e) {
+    // The team already has the request: it stays.
     console.error(`access-requests: confirmation for ${id} failed:`, e instanceof Error ? e.message : e)
   }
   console.log(`access-requests: request ${id} submitted`)

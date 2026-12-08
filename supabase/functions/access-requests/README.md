@@ -25,6 +25,9 @@ An email that already belongs to an account, in any organization and deactivated
 too (`409 email_registered`, `20261206130000`), and again on Accept (`409 email_in_use`).
 The organization email must be different from the contact person's email, ignoring case and spaces
 (`400 organization_email_same`, checked here and in `submit_access_request` since `20261207120000`).
+If the team email (`REQUESTS_TO`) fails, the request just stored is deleted again
+(`delete_unsent_access_request`, `20261208120000`) and the answer is `502 email_failed`, so the same
+organization and email can send it again. A failed confirmation email to the requester deletes nothing.
 
 ## Setup (once)
 

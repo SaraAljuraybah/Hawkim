@@ -138,6 +138,20 @@ describe('the single-file copy of the function (pasted in the dashboard)', () =>
     expect(declaration(singleFileSource, 'const HTTPS_LINK', '\n')).toBe(declaration(formSource, 'export const HTTPS_LINK', '\n').replace('export ', ''))
   })
 
+  it('deletes the request when the team email fails, not when the confirmation fails, like index.ts', () => {
+    for (const file of [indexSource, singleFileSource]) {
+      const text = file.replace(/\r\n/g, '\n')
+      const teamCatch = text.slice(text.indexOf('team email for ${id} failed'), text.indexOf('return fail(502, "email_failed")'))
+      expect(teamCatch).toContain('await rpc<boolean>("delete_unsent_access_request", { p_id: id, p_token_hash: tokenHash })')
+      // A failed delete is logged, and the answer is still 502 email_failed.
+      expect(teamCatch).toContain('deleting unsent request ${id} failed:')
+      const confirmation = text.slice(text.indexOf('"We received your Hawkim request"'), text.indexOf('request ${id} submitted'))
+      expect(confirmation).not.toContain('delete_unsent_access_request')
+      // The hash given to delete is the one stored with the request.
+      expect(text).toContain('p_token_hash: tokenHash,')
+    }
+  })
+
   it('sends and returns the organization’s details like index.ts', () => {
     for (const line of [
       'p_organization_description: f.organizationDescription,',
