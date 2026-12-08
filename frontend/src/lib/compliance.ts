@@ -108,6 +108,33 @@ export function isCheckRunning(sop: Sop): boolean {
   return sop.complianceChecks.some((check) => check.status === 'running')
 }
 
+/** Minutes after which a check still marked running was left behind, as in start_compliance_check and delete_sop. */
+const LEFT_BEHIND_MINUTES = { sample: 5, service: 30 }
+
+/**
+ * A compliance check of the SOP (of `version`, when given) is really still running: one left behind doesn't count,
+ * as the database closes it as failed first (close_stale_compliance_checks).
+ */
+export function liveCheckRunning(sop: Sop, version?: string, now = Date.now()): boolean {
+  return sop.complianceChecks.some((check) => {
+    if (check.status !== 'running' || (version !== undefined && check.version !== version)) return false
+    const minutes = (check.engine ?? 'sample') === 'sample' ? LEFT_BEHIND_MINUTES.sample : LEFT_BEHIND_MINUTES.service
+    return now - new Date(check.startedAt).getTime() < minutes * 60_000
+  })
+}
+
+/** A new version (or deleting the version being checked) was refused: a compliance check of the SOP is running. */
+export class ComplianceCheckRunningError extends Error {
+  constructor() {
+    super('compliance_check_running')
+    this.name = 'ComplianceCheckRunningError'
+  }
+}
+
+/** The database's refusal while a compliance check runs (upload_sop_version, 20261208150000), from a Supabase error. */
+export const isComplianceCheckRunning = (error: { code?: string; message?: string }) =>
+  error.code === '55006' && error.message === 'compliance_check_running'
+
 /**
  * The newest completed check of each version, newest version first (the saved reports).
  * Reports of deleted versions are no longer listed.

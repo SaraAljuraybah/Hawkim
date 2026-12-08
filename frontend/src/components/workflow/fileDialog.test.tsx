@@ -52,8 +52,10 @@ describe('"add" instead of "upload" for SOPs and versions', () => {
 
   it('leaves no visible "upload" about SOPs or versions; the file drop area keeps its wording', () => {
     for (const content of [mySopsEn, uploadSopEn, sopWorkflowEn, reviewsEn, appShellEn, dashboardEn, adminEn.permissionDescriptions]) {
-      expect(texts(content).filter((text) => /upload/i.test(text))).toEqual([])
+      expect(texts(content).filter((text) => /upload/i.test(text) && text !== sopWorkflowEn.history.uploadCheckRunning)).toEqual([])
     }
+    // The one exception, worded as asked for Release 1: why Add SOP isn't available while a compliance check runs.
+    expect(sopWorkflowEn.history.uploadCheckRunning).toBe('A compliance check is running. You can upload a new version when it finishes.')
     expect(uploadSopEn.fields.file).toMatchObject({ dropPrompt: 'Drag and drop the file here, or', browse: 'browse', hint: '.docx or PDF, up to {max}' })
     expect(dialog.fileField.typeError).toBe("This file type isn't supported. Add a .docx or PDF file.")
   })

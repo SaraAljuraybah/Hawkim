@@ -15,11 +15,13 @@ interface FileDialogProps {
   confirmLabel: string
   /** Saves the file; if it throws, the dialog stays open and says so. */
   onSubmit: (file: File) => void | Promise<void>
+  /** A clearer message for a refusal it knows (e.g. a compliance check is running); otherwise the general one. */
+  failureMessage?: (error: unknown) => string | undefined
   onClose: () => void
 }
 
 /** "Add SOP" for a new version: a dialog with the single-file picker (required). */
-export function FileDialog({ content, title, description, confirmLabel, onSubmit, onClose }: FileDialogProps) {
+export function FileDialog({ content, title, description, confirmLabel, onSubmit, failureMessage, onClose }: FileDialogProps) {
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState<string>()
   const browseRef = useRef<HTMLButtonElement>(null)
@@ -32,8 +34,8 @@ export function FileDialog({ content, title, description, confirmLabel, onSubmit
     }
     try {
       await onSubmit(files[0])
-    } catch {
-      flushSync(() => setError(content.uploadFailed))
+    } catch (failure) {
+      flushSync(() => setError(failureMessage?.(failure) ?? content.uploadFailed))
       browseRef.current?.focus()
       return false
     }

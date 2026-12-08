@@ -881,15 +881,20 @@ export interface SopWorkflowContent {
     unavailable: { demo: string }
     /**
      * Why Delete isn't available: by the SOP's status (only Draft and Returned allow it),
-     * not the user's version (`{name}` is the main author), previously submitted, or the last version left.
+     * not the user's version (`{name}` is the main author), a compliance check is running on it, previously submitted,
+     * or the last version left.
      */
     deleteBlocked: {
       status: Record<Exclude<SopStatus, 'draft' | 'returned'>, string>
       'not-uploader': string
+      /** The version a compliance check is running on. */
+      'check-running': string
       'submitted-version': string
       'last-version': string
     }
     upload: string
+    /** Why Add SOP (a new version) isn't available, and why one was refused: a compliance check of the SOP is running. */
+    uploadCheckRunning: string
     check: string
     /**
      * Why the compliance check isn't available: In Review or In Approval (it's hidden once

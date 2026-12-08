@@ -30,7 +30,8 @@ import { loadingEn } from '../content/loading.en'
 import { sopWorkflowEn } from '../content/workflow.en'
 import type { SopVersion } from '../data/mock/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { canReplaceSampleResult, checkRequired, checkStartFailure, currentCheck, hasCurrentCheck, isCheckRunning } from '../lib/compliance'
+import { canReplaceSampleResult, checkRequired, checkStartFailure, ComplianceCheckRunningError, currentCheck, hasCurrentCheck, isCheckRunning, liveCheckRunning } from '../lib/compliance'
+import { SopDeleteError } from '../lib/mySops'
 import { approvalButtonBlocker } from '../lib/approval'
 import { guidelineGate, type GuidelineUnavailableState } from '../lib/guidelineGate'
 import { hasResponseOutsideReviewers } from '../lib/reviewRequestRows'
@@ -167,6 +168,9 @@ export function SopWorkflowPage() {
   const internal = !!sop.internalReviewRounds?.length
   // Upload: Draft or Returned, or during internal review once every reviewer has finished the current version.
   const canUpload = sop.status === 'draft' || sop.status === 'returned' || reviewAllowsNewVersion(sop)
+  // Not while a compliance check of the SOP is running (the database refuses it too). The page reads the SOP again
+  // while a check runs, so the button comes back when it finishes, without a reload.
+  const uploadBlocked = liveCheckRunning(sop) ? content.history.uploadCheckRunning : undefined
   // Submit for review from Draft, or Resubmit a legacy SOP; internal reviews use Submit for review (add reviewers or a new version) afterwards.
   const canSubmit = sop.status === 'draft' || sop.status === 'returned' && !internal
 
@@ -346,12 +350,22 @@ export function SopWorkflowPage() {
         className="mt-6"
         actions={
           <>
-            {canUpload && (
+            {canUpload && (uploadBlocked ? (
+              // Not allowed now: stays focusable (aria-disabled) so the tooltip's reason can be read.
+              <Tooltip text={uploadBlocked} openOnTap>
+                {(tooltipId) => (
+                  <Button size="sm" grayWhenDisabled aria-disabled aria-describedby={tooltipId}>
+                    <Upload aria-hidden="true" className="size-4" strokeWidth={2} />
+                    {content.history.upload}
+                  </Button>
+                )}
+              </Tooltip>
+            ) : (
               <Button size="sm" onClick={(event) => open('newVersion', event.currentTarget)}>
                 <Upload aria-hidden="true" className="size-4" strokeWidth={2} />
                 {content.history.upload}
               </Button>
-            )}
+            ))}
             {!showCheck ? null : checkUnavailableReason ? (
               // Not allowed now: stays focusable (aria-disabled) so the tooltip's reason can be read.
               <Tooltip text={checkUnavailableReason} openOnTap={!checkBlockedReason}>
@@ -543,6 +557,7 @@ export function SopWorkflowPage() {
           description={dialogs.newVersion.description.replace('{version}', nextVersion(sop))}
           confirmLabel={dialogs.newVersion.confirm}
           onClose={closeDialog}
+          failureMessage={(error) => (error instanceof ComplianceCheckRunningError ? content.history.uploadCheckRunning : undefined)}
           onSubmit={async (file) => {
             const version = nextVersion(sop)
             await store.uploadVersion(sop.id, file)
@@ -609,8 +624,10 @@ export function SopWorkflowPage() {
           if (!deleting) return
           const version = deleting.version
           try { await store.deleteVersion(sop.id, version) }
-          catch {
-            setActionError(content.messages.deleteFailed.replace('{version}', version))
+          catch (error) {
+            // A compliance check started on this version meanwhile: say so, not the general message.
+            const checkRunning = error instanceof ComplianceCheckRunningError || (error instanceof SopDeleteError && error.code === 'check-running')
+            setActionError(checkRunning ? deleteBlocked['check-running'] : content.messages.deleteFailed.replace('{version}', version))
             return false
           }
           closeOverlay()

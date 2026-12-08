@@ -8,17 +8,19 @@ const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts
 
 /** The Add GVP Version form's texts: its file is the guideline PDF, not an SOP, so it keeps "upload". */
 const guidelineTexts = new Set(Object.values(adminEn.regulationForm.errors).concat(Object.values(adminEn.regulationForm.file)))
+/** Worded as asked for Release 1: why Add SOP (a new version) isn't available while a compliance check runs. */
+const checkRunningText = sopWorkflowEn.history.uploadCheckRunning
 
 /**
  * Quoted strings and JSX text that say "upload" about SOPs or versions. Not text: routes ("/my-sops/upload"),
- * ids and keys ("upload", "version-uploaded"). Allowed: the guideline form's texts (not an SOP) and the
- * storage service's technical error.
+ * ids and keys ("upload", "version-uploaded"). Allowed: the guideline form's texts (not an SOP), the
+ * storage service's technical error, and the message while a compliance check runs.
  */
 function uploadTexts(path: string, source: string): string[] {
   const quoted = [...source.matchAll(/(['"`])((?:(?!\1)[^\n])*?\bupload(?:ed|ing|s)?\b(?:(?!\1)[^\n])*?)\1/gi)].map((match) => match[2])
   const jsx = path.endsWith('.tsx') ? [...source.matchAll(/>([^<>{}]*\bupload(?:ed|ing|s)?\b[^<>{}]*)</gi)].map((match) => match[1]) : []
   return [...quoted, ...jsx].filter((text) =>
-    !/^(upload|version-uploaded)$/.test(text) && !text.includes('/upload') && !guidelineTexts.has(text) && !path.endsWith('services/files.ts'))
+    !/^(upload|version-uploaded)$/.test(text) && !text.includes('/upload') && !guidelineTexts.has(text) && text !== checkRunningText && !path.endsWith('services/files.ts'))
 }
 
 describe('no visible "Upload" about SOPs or versions anywhere in the app', () => {

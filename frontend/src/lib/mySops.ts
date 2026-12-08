@@ -1,6 +1,7 @@
 import type { MySopsContent } from '../content/types'
 import type { Sop } from '../data/mock/types'
 import type { SopStatus } from '../types/status'
+import { liveCheckRunning } from './compliance'
 import { parsePage, readChoice, resultsParams } from './pagination'
 import { isAuthorOrCoAuthor } from './workflow'
 
@@ -34,16 +35,9 @@ export function canDeleteSop(sop: Sop, userId: string): boolean {
   return !!userId && sop.authorId === userId && DELETABLE_STATUSES.includes(sop.status)
 }
 
-/** Minutes after which a check still marked running was left behind, as in start_compliance_check and delete_sop. */
-const LEFT_BEHIND_MINUTES = { sample: 5, service: 30 }
-
 /** A compliance check is really still running (one left behind doesn't block deleting the SOP). */
 export function hasRunningCheck(sop: Sop, now = Date.now()): boolean {
-  return sop.complianceChecks.some((check) => {
-    if (check.status !== 'running') return false
-    const minutes = (check.engine ?? 'sample') === 'sample' ? LEFT_BEHIND_MINUTES.sample : LEFT_BEHIND_MINUTES.service
-    return now - new Date(check.startedAt).getTime() < minutes * 60_000
-  })
+  return liveCheckRunning(sop, undefined, now)
 }
 
 /** Why deleting an SOP or a version was refused (the delete-sop Edge Function's codes); `failed` for anything unexpected. */

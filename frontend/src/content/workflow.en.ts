@@ -138,10 +138,12 @@ export const sopWorkflowEn: SopWorkflowContent = {
         published: "Versions can't be deleted once the SOP is published",
       },
       'not-uploader': 'Restricted to {name} (main author) or the person who added this version',
+      'check-running': 'A compliance check is running on this version. You can delete it when it finishes.',
       'submitted-version': 'Versions previously submitted or resubmitted for review cannot be deleted',
       'last-version': 'At least one version must remain',
     },
     upload: 'Add SOP',
+    uploadCheckRunning: 'A compliance check is running. You can upload a new version when it finishes.',
     check: 'Compliance Check for Current Version',
     checkBlocked: {
       status: {

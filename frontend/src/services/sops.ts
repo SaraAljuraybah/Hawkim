@@ -29,6 +29,7 @@ import { projectReviewers } from '../lib/internalReviewStatus'
 import { WORKING_DAY_DEADLINES_ACTIVE } from '../lib/deadlinePolicy'
 import { isSopDeleteErrorCode, SopDeleteError, type SopDeleteErrorCode } from '../lib/mySops'
 import { SOP_TITLE_MAX, sopTitleProblem, isSopTitleTaken, SopTitleTakenError } from '../lib/sopTitle'
+import { ComplianceCheckRunningError, isComplianceCheckRunning } from '../lib/compliance'
 import { supabase } from './supabase'
 
 /*
@@ -414,7 +415,8 @@ export async function uploadSopVersion(sopId: string, file: StoredFile): Promise
     p_storage_path: file.storagePath,
     p_file_name: file.fileName,
   })
-  if (error) throw new Error(error.message)
+  // A compliance check of the SOP is running (20261208150000): its own message, not the general one.
+  if (error) throw isComplianceCheckRunning(error) ? new ComplianceCheckRunningError() : new Error(error.message)
   return String(data)
 }
 

@@ -14,7 +14,7 @@ import {
   type TimelineEventType,
 } from '../data/mock/types'
 import type { SopStatus } from '../types/status'
-import { hasCurrentCheck } from './compliance'
+import { ComplianceCheckRunningError, hasCurrentCheck, liveCheckRunning } from './compliance'
 import { fixedResponseDueDate } from './fixedResponseDeadline'
 import { todayIsoDate } from './format'
 import { SOP_DESCRIPTION_MAX } from './sopDescription'
@@ -426,7 +426,7 @@ function isAuthorOrUploader(sop: Sop, userId: string, version: SopVersion | unde
 }
 
 /** Why a version can't be deleted now (undefined: it can). */
-export type DeleteVersionBlocker = 'status' | 'not-uploader' | 'submitted-version' | 'last-version'
+export type DeleteVersionBlocker = 'status' | 'not-uploader' | 'check-running' | 'submitted-version' | 'last-version'
 
 /** A reviewer took part in the request: they accepted it, completed it or returned it (even if removed afterwards). */
 const ENGAGED: readonly InternalReviewDecision[] = ['accepted', 'completed', 'returned']
@@ -454,6 +454,7 @@ export function isReviewProtectedVersion(sop: Sop, version: string): boolean {
  * Delete a version: only while Draft or Returned (for everyone); by the main author
  * (any eligible version) or the person who uploaded it; at least one version must remain.
  * A version whose review is active or really took place is permanently protected (isReviewProtectedVersion).
+ * Not the version a compliance check is running on (delete_sop_version, 20261208150000).
  */
 export function deleteVersionBlocker(sop: Sop, actorId: string, version: string): DeleteVersionBlocker | undefined {
   // Internal review: a version never sent to any reviewer can be deleted In Review too (sent ones stay protected below).
@@ -461,6 +462,7 @@ export function deleteVersionBlocker(sop: Sop, actorId: string, version: string)
   if (sop.status !== 'draft' && sop.status !== 'returned' && !internalReview) return 'status'
   const target = activeVersions(sop).find((item) => item.version === version)
   if (!isAuthorOrUploader(sop, actorId, target)) return 'not-uploader'
+  if (liveCheckRunning(sop, version)) return 'check-running'
   if (isReviewProtectedVersion(sop, version)) return 'submitted-version'
   if (activeVersions(sop).length <= 1) return 'last-version'
   return undefined
@@ -666,12 +668,14 @@ export function resubmit(sop: Sop, actorId: string, guidelineVersion: string | u
 
 /**
  * Author or co-author: upload a file (PBI 8 / 12). Every upload adds the next version
- * (v1, v2…), which becomes current. Only while the SOP is a Draft or Returned.
+ * (v1, v2…), which becomes current. Only while the SOP is a Draft or Returned, and not while a compliance
+ * check of the SOP is running (upload_sop_version, 20261208150000).
  */
 export function uploadVersion(sop: Sop, actorId: string, file: UploadedFile): Sop {
   // During internal review, a new version can follow once every reviewer has finished the current one.
   if (!reviewAllowsNewVersion(sop)) assertStatus(sop, ['draft', 'returned'], 'add a version of')
   assert(isAuthorOrCoAuthor(sop, actorId), 'Only the author or a co-author can add a version')
+  if (liveCheckRunning(sop)) throw new ComplianceCheckRunningError()
   const version = nextVersion(sop)
   const uploadedAt = new Date().toISOString()
   const updated: Sop = { ...sop, ...file, version, lastUpdated: todayIsoDate() }
@@ -693,6 +697,7 @@ export function deleteVersion(sop: Sop, actorId: string, version: string): Sop {
   const blocker = deleteVersionBlocker(sop, actorId, version)
   assert(blocker !== 'status', `Can't delete a version of an SOP that is ${sop.status}`)
   assert(blocker !== 'not-uploader', 'Only the main author or the person who added this version can delete it')
+  if (blocker === 'check-running') throw new ComplianceCheckRunningError()
   assert(blocker !== 'submitted-version', 'Versions previously submitted or resubmitted for review cannot be deleted')
   assert(blocker !== 'last-version', 'At least one version must remain')
   const deletedAt = new Date().toISOString()
