@@ -4,7 +4,7 @@ import { DivisionForm, DivisionPreview, EmailDetail } from './DivisionDialogs'
 import { DeleteDepartmentDialog } from './DeleteDepartmentDialog'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CopyButton } from '../ui/CopyButton'
-import { DuplicateDivisionEmailError, DuplicateNameError } from '../../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError, DuplicateUnitEmailError } from '../../lib/duplicateNameError'
 const host = vi.hoisted(() => ({ states: [] as unknown[], index: 0, refs: [] as { current: unknown }[], refIndex: 0, save: vi.fn(), remove: vi.fn() }))
 vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(), useState: (initial: unknown) => {
   const index = host.index++
@@ -97,6 +97,19 @@ describe('division create and edit form', () => {
     const [, emailFocus] = focusable()
     await expect(confirm(render(component))).resolves.toBe(false)
     expect(emailField(component).error).toBe(emailUsed)
+    expect(nameField(component).error).toBeUndefined()
+    expect(emailFocus).toHaveBeenCalledOnce()
+    expect(renderToStaticMarkup(render(component))).not.toContain('role="alert"')
+    change(field(component, 'divisionEmail'), 'safety-two@test.invalid')
+    expect(emailField(component).error).toBeUndefined()
+  })
+  it('shows the database refusal of an email used by a department under Email, until the email changes (20261208130000)', async () => {
+    host.save.mockRejectedValueOnce(new DuplicateUnitEmailError())
+    const component = () => DivisionForm({ division, divisions: [], onClose: vi.fn() }) as Element
+    render(component)
+    const [, emailFocus] = focusable()
+    await expect(confirm(render(component))).resolves.toBe(false)
+    expect(emailField(component).error).toBe('This email is already used by another department or division.')
     expect(nameField(component).error).toBeUndefined()
     expect(emailFocus).toHaveBeenCalledOnce()
     expect(renderToStaticMarkup(render(component))).not.toContain('role="alert"')

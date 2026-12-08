@@ -5,7 +5,7 @@ import { TextField } from '../ui/TextField'
 import { TextAreaField } from '../ui/TextAreaField'
 import { organizationAdminEn as text } from '../../content/organizationAdmin.en'
 import { saveDivision, type DivisionRecord } from '../../services/organizationAdmin'
-import { DuplicateDivisionEmailError, DuplicateNameError, sameName } from '../../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError, DuplicateUnitEmailError, sameName } from '../../lib/duplicateNameError'
 import { divisionEmailTaken, divisionNameTaken } from '../../lib/organizationAdmin'
 
 /** The most a division description may have; the database allows the same (validate_division_management). */
@@ -25,8 +25,9 @@ export function DivisionForm({ division, divisions = [], onClose, onSaved }: {
   const [error, setError] = useState('')
   // The name the database refused as already used: shown under Name until the name changes.
   const [takenName, setTakenName] = useState<string>()
-  // The email the database refused as already used by another division: shown under Email until it changes.
-  const [takenEmail, setTakenEmail] = useState<string>()
+  // The email the database refused as already used (by another division, or by a department: 20261208130000), with
+  // the message to show under Email until the email changes.
+  const [takenEmail, setTakenEmail] = useState<{ email: string; message: string }>()
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
@@ -37,10 +38,11 @@ export function DivisionForm({ division, divisions = [], onClose, onSaved }: {
   const nameTaken = divisionNameTaken(divisions, name, division?.id) || (takenName !== undefined && sameName(takenName, name))
   const nameError = nameInvalid ? text.requiredName : nameTaken ? text.duplicateDivisionName : undefined
   // One email per active division of the organization, compared ignoring case and spaces (20261206160000).
-  const emailTaken = divisionEmailTaken(divisions, email, division?.id) || (takenEmail !== undefined && sameName(takenEmail, email))
+  const emailTaken = divisionEmailTaken(divisions, email, division?.id)
+  const emailRefused = takenEmail !== undefined && sameName(takenEmail.email, email) ? takenEmail.message : undefined
   const emailError = !email.trim() ? text.requiredEmail
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length > 254 ? text.invalidEmail
-    : emailTaken ? text.duplicateDivisionEmail : undefined
+    : emailTaken ? text.duplicateDivisionEmail : emailRefused
   const descriptionError = !description.trim() ? text.requiredDescription
     : description.trim().length > DIVISION_DESCRIPTION_MAX ? text.descriptionLong : undefined
   const emailInvalid = !!emailError
@@ -56,7 +58,9 @@ export function DivisionForm({ division, divisions = [], onClose, onSaved }: {
       catch (reason) {
         // A name already used goes under Name (focused, so screen readers read it); other refusals below the form.
         if (reason instanceof DuplicateNameError) { flushSync(() => setTakenName(name)); nameRef.current?.focus() }
-        else if (reason instanceof DuplicateDivisionEmailError) { flushSync(() => setTakenEmail(email)); emailRef.current?.focus() }
+        else if (reason instanceof DuplicateDivisionEmailError || reason instanceof DuplicateUnitEmailError) {
+          flushSync(() => setTakenEmail({ email, message: reason.message })); emailRef.current?.focus()
+        }
         else setError((reason as Error).message)
         return false
       }

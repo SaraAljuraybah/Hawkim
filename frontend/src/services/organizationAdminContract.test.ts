@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import serviceSource from './organizationAdmin.ts?raw'
 import { managementError } from './organizationAdmin'
-import { DuplicateDivisionEmailError, DuplicateNameError } from '../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError, DuplicateUnitEmailError } from '../lib/duplicateNameError'
 
 // Reads the migrations as text: the latest definition of each function is the one the database runs.
 const migrations = import.meta.glob('../../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -37,15 +37,22 @@ describe('the duplicate-name refusals (23505) match between the database and the
     expect((error as DuplicateNameError).entity).toBe(entity)
   })
 
-  it('save_division raises only the name and the email refusals (20261206160000), each recognised by the app', () => {
+  it('save_division raises only the name and the email refusals (20261206160000, 20261208130000), each recognised by the app', () => {
     const { file, body } = latestDefinition('save_division')
-    expect(uniqueViolations(body), file).toEqual(['Division name already exists', 'Division email already exists'])
+    expect(uniqueViolations(body), file).toEqual(['Division name already exists', 'Division email already exists', 'email_in_use_unit'])
     expect(serviceSource).toContain("error.message === 'Division email already exists'")
     expect(managementError({ code: '23505', message: 'Division email already exists' })).toBeInstanceOf(DuplicateDivisionEmailError)
   })
 
+  it.each(['save_department', 'save_division', 'guard_unit_email'])('%s raises the shared email refusal (20261208130000), recognised by the app', (fn) => {
+    const { file, body } = latestDefinition(fn)
+    expect(uniqueViolations(body), file).toContain('email_in_use_unit')
+    expect(serviceSource).toContain("error.message === 'email_in_use_unit'")
+    expect(managementError({ code: '23505', message: 'email_in_use_unit' })).toBeInstanceOf(DuplicateUnitEmailError)
+  })
+
   it('reads the latest definitions (not an older migration)', () => {
-    expect(latestDefinition('save_division').file).toMatch(/20261206160000_unique_division_email\.sql$/)
-    expect(latestDefinition('save_department').file).toMatch(/20261124120000_departments_always_in_a_division\.sql$/)
+    expect(latestDefinition('save_division').file).toMatch(/20261208130000_unique_unit_email\.sql$/)
+    expect(latestDefinition('save_department').file).toMatch(/20261208130000_unique_unit_email\.sql$/)
   })
 })

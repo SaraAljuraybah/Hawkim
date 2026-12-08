@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import type { ManagementSnapshot } from '../../services/organizationAdmin'
-import { DuplicateNameError } from '../../lib/duplicateNameError'
+import { DuplicateNameError, DuplicateUnitEmailError } from '../../lib/duplicateNameError'
 import { DepartmentFormPage } from './DepartmentFormPage'
 
 // Hooks as plain storage, so the page can be called as a function and its submit handler run without a browser
@@ -83,5 +83,31 @@ describe('the Add/Edit Department page: a name the server finds already used', (
     // No form-level refusal, and the page stays open.
     expect(render().some((item) => typeof item.props.children === 'string' && item.props.children.includes('already exists') && item.props.name === undefined)).toBe(false)
     expect(host.navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('the Add/Edit Department page: an email the server finds already used (20261208130000)', () => {
+  it.each([['Add Department', {}], ['Edit Department', { id: 'home' }]])('%s: shows it under Email only and moves focus there', async (_, params) => {
+    host.save.mockRejectedValue(new DuplicateUnitEmailError())
+    host.params = params
+    change('division', 'medical')
+    change('name', 'Clinical Operations')
+    change('description', 'Runs the trials')
+    change('email', 'clinops@hawkim.test')
+    render()
+    // The refs in the page's order: division, name, description, email, save error.
+    const focus = host.refs.map((ref) => { const spy = vi.fn(); ref.current = { focus: spy }; return spy })
+    await submit()
+    expect(host.save).toHaveBeenCalledOnce()
+    expect(field('email').props.error).toBe('This email is already used by another department or division.')
+    expect(field('name').props.error).toBeUndefined()
+    expect(focus[3]).toHaveBeenCalled()
+    expect(focus[4]).not.toHaveBeenCalled()
+    expect(host.navigate).not.toHaveBeenCalled()
+    // Another email clears it.
+    change('email', 'clinops2@hawkim.test')
+    expect(field('email').props.error).toBe('This email is already used by another department or division.')
+    await submit()
+    expect(host.save).toHaveBeenCalledTimes(2)
   })
 })

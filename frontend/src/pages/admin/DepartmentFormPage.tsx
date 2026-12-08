@@ -23,7 +23,7 @@ import {
 } from '../../lib/departmentForm'
 import { isDefaultDepartment } from '../../lib/organizationAdmin'
 import { adminDepartmentPath, NEW_DEPARTMENT_DIVISION_PARAM } from '../../lib/routes'
-import { DuplicateNameError, sameName } from '../../lib/duplicateNameError'
+import { DuplicateNameError, DuplicateUnitEmailError, sameName } from '../../lib/duplicateNameError'
 import { saveDepartment, type ManagedDepartment, type ManagementSnapshot } from '../../services/organizationAdmin'
 import { useDepartments } from '../../state/departmentsContext'
 import { NotFoundPage } from '../NotFoundPage'
@@ -85,6 +85,9 @@ function DepartmentForm({ snapshot, department }: { snapshot: ManagementSnapshot
   const [saveError, setSaveError] = useState('')
   // The name the database refused as already used: shown under Name until the name changes.
   const [takenName, setTakenName] = useState<string>()
+  // The email the database refused as already used by another department or division (20261208130000): shown under
+  // Email until the email changes.
+  const [takenEmail, setTakenEmail] = useState<string>()
   const divisionRef = useRef<HTMLSelectElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
@@ -112,7 +115,8 @@ function DepartmentForm({ snapshot, department }: { snapshot: ManagementSnapshot
       return problem && messages[problem]
     }
     const name = errorOf('name') ?? (takenName !== undefined && sameName(takenName, input.name) ? orgText.duplicateDepartmentName : undefined)
-    return { divisionId: errorOf('divisionId'), name, description: errorOf('description'), email: errorOf('email') }
+    const email = errorOf('email') ?? (takenEmail !== undefined && sameName(takenEmail, input.email) ? orgText.duplicateUnitEmail : undefined)
+    return { divisionId: errorOf('divisionId'), name, description: errorOf('description'), email }
   }
 
   // Errors are first shown on submit; after that, each field re-validates on blur.
@@ -139,10 +143,15 @@ function DepartmentForm({ snapshot, department }: { snapshot: ManagementSnapshot
       const { targetId, state } = await submitDepartmentForm(values, formInitials(values, snapshot, department), department, expectedUpdatedAt, { save: saveDepartment, reload })
       navigate(adminDepartmentPath(targetId), { state })
     } catch (reason) {
-      // A name already used goes under Name (focused, so screen readers read it); other refusals above the buttons.
+      // A name or email already used goes under its field (focused, so screen readers read it); other refusals above the buttons.
       if (reason instanceof DuplicateNameError) {
         flushSync(() => { setBusy(false); setTakenName(values.name); setErrors((prev) => ({ ...prev, name: orgText.duplicateDepartmentName })) })
         nameRef.current?.focus()
+        return
+      }
+      if (reason instanceof DuplicateUnitEmailError) {
+        flushSync(() => { setBusy(false); setTakenEmail(values.email); setErrors((prev) => ({ ...prev, email: orgText.duplicateUnitEmail })) })
+        emailRef.current?.focus()
         return
       }
       flushSync(() => { setBusy(false); setSaveError((reason as Error).message) })

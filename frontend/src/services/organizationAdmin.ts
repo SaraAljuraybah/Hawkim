@@ -2,7 +2,7 @@ import type { User } from '../data/mock/types'
 import { supabase } from './supabase'
 import { organizationAdminEn as text } from '../content/organizationAdmin.en'
 import type { DepartmentInput } from '../lib/departmentAdmin'
-import { DuplicateDivisionEmailError, DuplicateNameError, sameName } from '../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError, DuplicateUnitEmailError, sameName } from '../lib/duplicateNameError'
 
 export interface DivisionRecord {
   id: string; name: string; description: string | null; email: string | null; updated_at: string | null
@@ -46,6 +46,9 @@ export function managementError(error: { code?: string; message?: string; hint?:
     if (error.message === 'Division email already exists' || /"divisions_organization_email_unique"/.test(error.message ?? '')) {
       return new DuplicateDivisionEmailError()
     }
+    // 20261208130000: one email per active department or division of the organization (save_department,
+    // save_division, or the guard_unit_email trigger).
+    if (error.message === 'email_in_use_unit') return new DuplicateUnitEmailError()
     return new Error(text.failed)
   }
   const known = error.message ? DATABASE_MESSAGES[error.message] : undefined

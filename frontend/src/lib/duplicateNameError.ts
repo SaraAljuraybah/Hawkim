@@ -25,5 +25,17 @@ export class DuplicateDivisionEmailError extends Error {
   }
 }
 
+/**
+ * A department or division save refused because another active department or division of the organization already
+ * has this email (save_department / save_division / guard_unit_email: 'email_in_use_unit', 23505, 20261208130000).
+ * Shown under the Email field.
+ */
+export class DuplicateUnitEmailError extends Error {
+  constructor() {
+    super(text.duplicateUnitEmail)
+    this.name = 'DuplicateUnitEmailError'
+  }
+}
+
 /** The same name (or email) as saved and compared by the database: trimmed, ignoring case. */
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()

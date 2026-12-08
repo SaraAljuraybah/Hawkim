@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchManagement, managementError, ORGANIZATION_CHANGED, organizationEvents, saveDepartment, saveDivision } from './organizationAdmin'
-import { DuplicateDivisionEmailError, DuplicateNameError } from '../lib/duplicateNameError'
+import { DuplicateDivisionEmailError, DuplicateNameError, DuplicateUnitEmailError } from '../lib/duplicateNameError'
 
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }))
@@ -123,6 +123,19 @@ describe('managementError (a division email already in use, PBI 14)', () => {
   })
   it('never treats the email message under another code as a clash', () => {
     expect(managementError({ code: '23514', message: 'Division email already exists' })).not.toBeInstanceOf(DuplicateDivisionEmailError)
+  })
+})
+
+describe('managementError (a department or division email already in use, 20261208130000)', () => {
+  it('names the clash for the Email field', () => {
+    const refused = managementError({ code: '23505', message: 'email_in_use_unit' })
+    expect(refused).toBeInstanceOf(DuplicateUnitEmailError)
+    expect(refused).not.toBeInstanceOf(DuplicateNameError)
+    expect(refused).not.toBeInstanceOf(DuplicateDivisionEmailError)
+    expect(refused.message).toBe('This email is already used by another department or division.')
+  })
+  it('never treats the message under another code as a clash', () => {
+    expect(managementError({ code: '23514', message: 'email_in_use_unit' })).not.toBeInstanceOf(DuplicateUnitEmailError)
   })
 })
 

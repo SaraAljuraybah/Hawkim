@@ -16,7 +16,7 @@ import {
   type DepartmentFormProblem,
   type DepartmentFormValues,
 } from '../../lib/departmentForm'
-import { DuplicateNameError, sameName } from '../../lib/duplicateNameError'
+import { DuplicateNameError, DuplicateUnitEmailError, sameName } from '../../lib/duplicateNameError'
 import { saveDepartment, type ManagedDepartment, type ManagementSnapshot } from '../../services/organizationAdmin'
 import { useDepartments } from '../../state/departmentsContext'
 
@@ -55,6 +55,9 @@ export function DepartmentForm({ snapshot, department, divisionId, onClose, onSa
   const [error, setError] = useState('')
   // The name the database refused as already used: shown under Name until the name changes.
   const [takenName, setTakenName] = useState<string>()
+  // The email the database refused as already used by another department or division (20261208130000): shown under
+  // Email until the email changes.
+  const [takenEmail, setTakenEmail] = useState<string>()
   const nameRef = useRef<HTMLInputElement>(null)
   const divisionRef = useRef<HTMLSelectElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
@@ -78,6 +81,7 @@ export function DepartmentForm({ snapshot, department, divisionId, onClose, onSa
     const problems = departmentFormProblems(input, snapshot, { editingId: department?.id })
     const found: FieldErrors = Object.fromEntries(FIELD_ORDER.map((field) => [field, problems[field] && messages[problems[field]]]))
     if (!found.name && takenName !== undefined && sameName(takenName, input.name)) found.name = orgText.duplicateDepartmentName
+    if (!found.email && takenEmail !== undefined && sameName(takenEmail, input.email)) found.email = orgText.duplicateUnitEmail
     return found
   }
   // Errors first show on Save; after that, each field re-checks when it loses focus.
@@ -104,10 +108,13 @@ export function DepartmentForm({ snapshot, department, divisionId, onClose, onSa
         const { state } = await submitDepartmentForm(saved, formInitials(values, snapshot, department), department, expectedUpdatedAt, { save: saveDepartment, reload })
         onSaved?.(state.notice)
       } catch (reason) {
-        // A name already used goes under Name (focused, so screen readers read it); other refusals below the form.
+        // A name or email already used goes under its field (focused, so screen readers read it); other refusals below the form.
         if (reason instanceof DuplicateNameError) {
           flushSync(() => { setTakenName(values.name); setErrors((previous) => ({ ...previous, name: orgText.duplicateDepartmentName })) })
           nameRef.current?.focus()
+        } else if (reason instanceof DuplicateUnitEmailError) {
+          flushSync(() => { setTakenEmail(values.email); setErrors((previous) => ({ ...previous, email: orgText.duplicateUnitEmail })) })
+          emailRef.current?.focus()
         } else setError((reason as Error).message)
         return false
       }

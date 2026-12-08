@@ -73,6 +73,9 @@ export const organizationAdminEn = {
   duplicateDepartmentName: 'A department with this name already exists. Please choose a different name.',
   // Under the Email field when another active division of the organization already has the email (23505).
   duplicateDivisionEmail: 'This email is already used by another division.',
+  // Under the Email field when another active department or division of the organization already has the email
+  // (email_in_use_unit, 23505, 20261208130000).
+  duplicateUnitEmail: 'This email is already used by another department or division.',
   invalid: 'Check the fields and try again.',
   activeWorkflow: 'Some of this department’s SOPs are in review or approval, or have a compliance check running. Finish or withdraw them first, then try again.',
   requiredName: 'Enter a name (up to 100 characters).', invalidEmail: 'Enter a valid email address, e.g. name@example.com (up to 254 characters).',

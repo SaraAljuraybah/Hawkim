@@ -4,7 +4,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DepartmentForm } from './DepartmentDialog'
 import type { ManagementSnapshot } from '../../services/organizationAdmin'
-import { DuplicateNameError } from '../../lib/duplicateNameError'
+import { DuplicateNameError, DuplicateUnitEmailError } from '../../lib/duplicateNameError'
 
 // Hooks as plain storage, so the dialog can be called as a function and its handlers run without a browser.
 const host = vi.hoisted(() => ({
@@ -281,5 +281,29 @@ describe('saving from the department dialog', () => {
     change(render(props), 'departmentName', 'Clinical Research')
     ;(field(render(props), 'departmentName').props.onBlur as () => void)()
     expect(field(render(props), 'departmentName').props.error).toBeUndefined()
+  })
+
+  it.each([
+    ['Add', { divisionId: 'medical' }],
+    ['Edit', { department: qa }],
+  ] as [string, Partial<Props>][])('%s Department: an email the server finds already used shows under Email only, focused, until it changes (20261208130000)', async (_, props) => {
+    host.save.mockRejectedValue(new DuplicateUnitEmailError())
+    change(render(props), 'departmentName', 'Clinical Operations')
+    change(render(props), 'departmentEmail', 'clinops@test.invalid')
+    change(render(props), 'departmentDescription', 'Runs the trials')
+    render(props)
+    const [, , emailFocus] = focusable()
+    await expect(confirm(render(props))).resolves.toBe(false)
+    expect(field(render(props), 'departmentEmail').props.error).toBe('This email is already used by another department or division.')
+    expect(field(render(props), 'departmentName').props.error).toBeUndefined()
+    expect(emailFocus).toHaveBeenCalled()
+    expect(elements(render(props)).some((item) => item.props.role === 'alert')).toBe(false)
+    // The same email again is refused before saving; another email clears it once the field is checked again.
+    host.save.mockClear()
+    await expect(confirm(render(props))).resolves.toBe(false)
+    expect(host.save).not.toHaveBeenCalled()
+    change(render(props), 'departmentEmail', 'clinops2@test.invalid')
+    ;(field(render(props), 'departmentEmail').props.onBlur as () => void)()
+    expect(field(render(props), 'departmentEmail').props.error).toBeUndefined()
   })
 })
