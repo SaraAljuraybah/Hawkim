@@ -4,12 +4,12 @@ import { organizationEn as content } from '../../content/organization.en'
 import { usersEn } from '../../content/users.en'
 import { overflows, type DivisionRow } from '../../lib/organization'
 import { DepartmentBadge } from '../admin/DepartmentBadge'
+import { DepartmentPreview, type DepartmentPreviewDepartment } from '../admin/DepartmentPreview'
 import { DivisionPreview, type DivisionPreviewDivision } from '../admin/DivisionPreview'
 import { CopyButton } from '../ui/CopyButton'
 import { PREVIEW_NAME_CLASS } from '../ui/previewName'
 import { tableStyles } from '../ui/tableStyles'
 import { UserAvatar } from '../ui/UserAvatar'
-import { DepartmentDetailsPreview, type DepartmentDetailsPreviewDepartment } from './DepartmentDetailsPreview'
 import { StaffProfilePreview, type StaffProfilePreviewPerson } from './StaffProfilePreview'
 
 const NO_TOGGLES: ReadonlySet<string> = new Set()
@@ -90,8 +90,8 @@ function Chevron({ open }: { open: boolean }) {
  * filtering, rows open automatically to show the results and can still be closed or opened by hand;
  * any change to the search or filters (including clearing them) starts again from those defaults.
  * Each staff member's name is a button that opens their Profile Preview (StaffProfilePreview). A department's
- * arrow opens and closes its staff; its name is a separate button that opens its details (DepartmentDetailsPreview,
- * read-only). Closing a pop-up returns focus to the name. `departmentDescription` gives a department's description
+ * arrow opens and closes its staff; its name is a separate button that opens its details (DepartmentPreview, the Divisions
+ * and Departments preview, read-only). Closing a pop-up returns focus to the name. `departmentDescription` gives a department's description
  * (from the departments every signed-in user loads).
  */
 export function OrganizationTable({ rows, filtering, filterKey, departmentDescription }: {
@@ -102,7 +102,7 @@ export function OrganizationTable({ rows, filtering, filterKey, departmentDescri
   const toggled = toggles.key === filterKey ? toggles.ids : NO_TOGGLES
   const isOpen = (id: string, autoOpen: boolean) => (filtering && autoOpen) !== toggled.has(id)
   const [preview, setPreview] = useState<StaffProfilePreviewPerson>()
-  const [departmentPreview, setDepartmentPreview] = useState<DepartmentDetailsPreviewDepartment>()
+  const [departmentPreview, setDepartmentPreview] = useState<{ department: DepartmentPreviewDepartment; divisionName: string }>()
   const [divisionPreview, setDivisionPreview] = useState<DivisionPreviewDivision>()
   const previewOpener = useRef<HTMLButtonElement | null>(null)
   function closePreview() {
@@ -184,8 +184,8 @@ export function OrganizationTable({ rows, filtering, filterKey, departmentDescri
                                 onClick={(event) => {
                                   previewOpener.current = event.currentTarget
                                   setDepartmentPreview({
-                                    name: department.name, divisionName: division.name,
-                                    description: departmentDescription?.(department.id), email: department.email,
+                                    department: { name: department.name, description: departmentDescription?.(department.id), email: department.email },
+                                    divisionName: division.name,
                                   })
                                 }}>
                                 {department.name}
@@ -248,7 +248,7 @@ export function OrganizationTable({ rows, filtering, filterKey, departmentDescri
         )}
       </table>
       {preview && <StaffProfilePreview preview={preview} onClose={closePreview} />}
-      {departmentPreview && <DepartmentDetailsPreview department={departmentPreview} onClose={closePreview} />}
+      {departmentPreview && <DepartmentPreview {...departmentPreview} onClose={closePreview} />}
       {divisionPreview && <DivisionPreview division={divisionPreview} onClose={closePreview} />}
     </div>
   )

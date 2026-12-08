@@ -58,10 +58,5 @@ export const organizationEn: OrganizationContent = {
   departmentPreview: {
     open: (name) => `View ${name} details`,
     toggle: (name) => `Show staff in ${name}`,
-    close: 'Close',
-    division: 'Division',
-    description: 'Description',
-    email: 'Email',
-    notSet: 'Not set',
   },
 }

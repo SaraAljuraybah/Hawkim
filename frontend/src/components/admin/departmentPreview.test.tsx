@@ -51,7 +51,8 @@ describe('department details dialog', () => {
   })
 
   it('says No division (muted) for a legacy department without one', () => {
-    const html = renderToStaticMarkup(<DepartmentPreview department={{ ...department, division_id: null }} onClose={vi.fn()} />)
+    const legacy: ManagedDepartment = { ...department, division_id: null }
+    const html = renderToStaticMarkup(<DepartmentPreview department={legacy} onClose={vi.fn()} />)
     expect(html).toMatch(/>Division<\/dt><dd class="mt-1 text-text-gray">No division</)
   })
 

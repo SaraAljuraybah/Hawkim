@@ -2438,11 +2438,6 @@ export interface OrganizationContent {
   departmentPreview: {
     open: (name: string) => string
     toggle: (name: string) => string
-    close: string
-    division: string
-    description: string
-    email: string
-    notSet: string
   }
 }
 
