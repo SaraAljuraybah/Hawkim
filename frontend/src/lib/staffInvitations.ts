@@ -54,7 +54,7 @@ export function invitationRows(users: User[], invitations: StaffInvitation[]): I
 export interface InvitationFilter {
   /** Searched in the full name and the email, ignoring case. */
   query: string
-  /** Selected statuses; none means All Statuses. */
+  /** Selected statuses; none means All. */
   statuses: InvitationStatus[]
   /** The Staff page's sort; 'default' (or missing): the newest sent first. */
   sort?: StaffSort

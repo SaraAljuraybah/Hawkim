@@ -73,7 +73,7 @@ export const adminEn: AdminContent = {
       tableLabel: 'Sent invitations',
       columns: { name: 'Name', email: 'Email', status: 'Invitation Status', sentDate: 'Sent Date', actions: 'Actions' },
       statuses: { sent: 'Sent', expired: 'Expired' },
-      filter: { legend: 'Invitation status', all: 'All Statuses', count: { one: '{count} status', other: '{count} statuses' } },
+      filter: { legend: 'Invitation status', all: 'All', count: { one: '{count} status', other: '{count} statuses' } },
       copyEmail: 'Copy {name}’s email',
       copied: 'Email copied',
       copyFailed: 'Could not copy email. Select and copy the address.',

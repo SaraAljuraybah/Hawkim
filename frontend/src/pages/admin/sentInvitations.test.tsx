@@ -118,9 +118,11 @@ describe('the Sent Invitations tab', () => {
     ])
   })
 
-  it('filters by status through the existing Filter, which offers All Statuses, Sent and Expired', () => {
+  it('filters by status through the existing Filter, which offers All, Sent and Expired', () => {
     const html = render('?status=invitations')
-    expect(html).toContain('>All Statuses<')
+    expect(html).toContain('>All<')
+    expect(html).not.toContain('All Statuses')
+    expect(html).toContain('Invitation status')
     expect(names(render('?status=invitations&invitation=sent'))).toEqual(['Rana Saleh'])
     expect(names(render('?status=invitations&invitation=expired'))).toEqual(['Omar Ali'])
     expect(names(render('?status=invitations&invitation=sent,expired'))).toEqual(['Rana Saleh', 'Omar Ali'])
@@ -165,7 +167,7 @@ describe('the other Staff tabs with invitations', () => {
 
   it('keeps the Division, Department and Permission Filter and the columns on Active and Deactivated Staff', () => {
     const html = render()
-    expect(html).not.toContain('All Statuses')
+    expect(html).not.toContain('Invitation status')
     expect(headings(html)).toEqual(['Name', 'Division', 'Department', 'Permission', 'Preview', 'Edit', 'Delete'])
     expect(names(render('?permission=author'))).toEqual(['Sara Aljuraybah'])
   })

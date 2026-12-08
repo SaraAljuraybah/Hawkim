@@ -91,7 +91,7 @@ describe('search, Filter and Sort on Sent Invitations', () => {
     expect(filter('Reviewer')).toEqual([])
   })
 
-  it('filters by status: All Statuses (nothing chosen), Sent, Expired, or both', () => {
+  it('filters by status: All (nothing chosen), Sent, Expired, or both', () => {
     expect(filter('')).toHaveLength(3)
     expect(filter('', ['sent'])).toEqual(['rana'])
     expect(filter('', ['expired']).sort()).toEqual(['lama', 'omar'])

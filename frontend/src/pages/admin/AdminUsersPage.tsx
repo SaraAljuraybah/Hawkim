@@ -42,7 +42,7 @@ import { useUsers } from '../../state/usersContext'
  */
 const permissionOptions = ROLE_FILTERS.map((role) => ({ value: role, label: role === OTHERS_FILTER ? filtersEn.permission.others : usersEn.permissions[role] }))
 
-/** Sent Invitations' Filter chips: Sent and Expired (none chosen: All Statuses). */
+/** Sent Invitations' Filter chips: Sent and Expired (none chosen: All). */
 const invitationText = adminEn.usersList.invitations
 const invitationStatusOptions = INVITATION_STATUSES.map((value) => ({ value, label: invitationText.statuses[value] }))
 /** The badge of each invitation status: Sent as waiting (amber), Expired as the review requests' expired (grey). */
@@ -105,7 +105,7 @@ export function AdminUsersPage() {
   const invited = useMemo(() => invitedIds(staffInvitations.invitations), [staffInvitations.invitations])
   const tabStaff = useMemo(() => (invitationsTab ? [] : staffWithStatus(everyone, status, invited)), [everyone, status, invitationsTab, invited])
   const selectTab = (next: StaffStatus) => setParams((current) => updateParams(current, { status: next }, { status: 'active' }), { replace: true })
-  // `?invitation=sent,expired`: Sent Invitations' Filter (none: All Statuses).
+  // `?invitation=sent,expired`: Sent Invitations' Filter (none: All).
   const invitationStatuses = useMemo(() => INVITATION_STATUSES.filter((value) => readList(params, 'invitation').includes(value)), [params])
   const hasFilters = query.trim().length > 0 || sort !== 'default' ||
     (invitationsTab ? invitationStatuses.length > 0 : divisions.length > 0 || departmentIds.length > 0 || permissions.length > 0)
