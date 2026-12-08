@@ -14,7 +14,7 @@ import { formatDate } from '../lib/format'
 import { hasPermission } from '../lib/permissions'
 import { riyadhDate } from '../lib/riyadhWorkingDays'
 import { SOP_DESCRIPTION_MAX } from '../lib/sopDescription'
-import { SOP_TITLE_MAX, sopTitleProblem } from '../lib/sopTitle'
+import { SOP_TITLE_MAX, sameSopTitle, SopTitleTakenError, sopTitleProblem } from '../lib/sopTitle'
 import { divisionLabel } from '../lib/userAdmin'
 import { useActiveDepartment } from '../state/activeDepartmentContext'
 import { useCurrentUser } from '../state/sessionContext'
@@ -48,6 +48,8 @@ export function UploadSopPage() {
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [saveError, setSaveError] = useState('')
+  // The title the database refused as already used in the organization: shown under Title until the title changes.
+  const [takenTitle, setTakenTitle] = useState<string>()
 
   const titleRef = useRef<HTMLInputElement>(null)
   const browseRef = useRef<HTMLButtonElement>(null)
@@ -57,7 +59,8 @@ export function UploadSopPage() {
   function validate(field: Field, values = { title, files }): string | undefined {
     if (field === 'title') {
       const problem = sopTitleProblem(values.title)
-      return problem === 'required' ? content.errors.titleRequired : problem === 'too-long' ? content.errors.titleTooLong.replace('{max}', String(SOP_TITLE_MAX)) : undefined
+      return problem === 'required' ? content.errors.titleRequired : problem === 'too-long' ? content.errors.titleTooLong.replace('{max}', String(SOP_TITLE_MAX))
+        : takenTitle !== undefined && sameSopTitle(takenTitle, values.title) ? content.errors.titleTaken : undefined
     }
     return values.files.length === 1 ? undefined : content.errors.fileRequired
   }
@@ -94,7 +97,17 @@ export function UploadSopPage() {
         departmentId: homeDepartment.id,
         file: files[0],
       })
-    } catch {
+    } catch (reason) {
+      // A title already used goes under Title (focused, so screen readers read it); other failures below the form.
+      if (reason instanceof SopTitleTakenError) {
+        flushSync(() => {
+          setSubmitting(false)
+          setTakenTitle(title)
+          setErrors((prev) => ({ ...prev, title: content.errors.titleTaken }))
+        })
+        titleRef.current?.focus()
+        return
+      }
       setSubmitting(false)
       setSaveError(content.errors.saveFailed)
       return

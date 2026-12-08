@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SYSTEM_ACTOR } from '../data/mock/types'
 import { SopDeleteError } from '../lib/mySops'
+import { SopTitleTakenError } from '../lib/sopTitle'
 import { addCoAuthors, createSop, deleteSop, deleteSopVersion, fetchSop, fetchSops, removeCoAuthor, toSop, toSopEvidence, updateSopDetails, uploadSopVersion, type SopRow } from './sops'
 
 const rpc = vi.fn()
@@ -376,3 +377,22 @@ describe('SOP Details', () => {
     await expect(updateSopDetails('sop-1', { title: 'T', description: '' })).rejects.toThrow(/main author/)
   })
 })
+
+describe('a title already used in the organization (sop_title_taken, 20261208140000)', () => {
+  const file = { storagePath: 'uuid-sara/a.pdf', fileName: 'Backup.pdf' }
+  const taken = { code: '23505', message: 'sop_title_taken' }
+
+  it('is told apart when adding an SOP and when changing its details', async () => {
+    rpc.mockResolvedValue({ data: null, error: taken })
+    await expect(createSop({ title: 'Backup', departmentId: 'information-technology', file })).rejects.toBeInstanceOf(SopTitleTakenError)
+    await expect(updateSopDetails('sop-1', { title: 'Backup', description: '' })).rejects.toBeInstanceOf(SopTitleTakenError)
+  })
+
+  it('is not confused with another refusal or the same message under another code', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '23514', message: 'sop_title_taken' } })
+    await expect(createSop({ title: 'Backup', departmentId: 'information-technology', file })).rejects.not.toBeInstanceOf(SopTitleTakenError)
+    rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "sops_organization_id_code_key"' } })
+    await expect(updateSopDetails('sop-1', { title: 'Backup', description: '' })).rejects.not.toBeInstanceOf(SopTitleTakenError)
+  })
+})
+

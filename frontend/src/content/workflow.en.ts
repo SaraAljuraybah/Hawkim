@@ -36,6 +36,8 @@ export const sopWorkflowEn: SopWorkflowContent = {
       errors: {
         titleRequired: 'Enter a title.',
         titleTooLong: 'Enter a title of up to {max} characters.',
+        // Under Title when another SOP of the organization already has it (sop_title_taken, 20261208140000).
+        titleTaken: 'An SOP with this title already exists in your organization.',
         descriptionTooLong: 'Enter a description of up to 1,000 characters.',
       },
       failed: "The SOP details couldn't be saved. Your changes are still here: try again.",

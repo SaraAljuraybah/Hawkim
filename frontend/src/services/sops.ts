@@ -28,7 +28,7 @@ import { todayIsoDate } from '../lib/format'
 import { projectReviewers } from '../lib/internalReviewStatus'
 import { WORKING_DAY_DEADLINES_ACTIVE } from '../lib/deadlinePolicy'
 import { isSopDeleteErrorCode, SopDeleteError, type SopDeleteErrorCode } from '../lib/mySops'
-import { SOP_TITLE_MAX, sopTitleProblem } from '../lib/sopTitle'
+import { SOP_TITLE_MAX, sopTitleProblem, isSopTitleTaken, SopTitleTakenError } from '../lib/sopTitle'
 import { supabase } from './supabase'
 
 /*
@@ -403,7 +403,7 @@ export async function createSop(input: { title: string; description?: string; de
     p_storage_path: input.file.storagePath,
     p_file_name: input.file.fileName,
   })
-  if (error) throw new Error(error.message)
+  if (error) throw isSopTitleTaken(error) ? new SopTitleTakenError() : new Error(error.message)
   return data as string
 }
 
@@ -469,5 +469,5 @@ export async function updateSopDetails(sopId: string, details: { title: string; 
   const { error } = await supabase().rpc('update_sop_details', {
     p_sop_id: sopId, p_title: details.title.trim(), p_description: details.description.trim(),
   })
-  if (error) throw new Error(error.message)
+  if (error) throw isSopTitleTaken(error) ? new SopTitleTakenError() : new Error(error.message)
 }

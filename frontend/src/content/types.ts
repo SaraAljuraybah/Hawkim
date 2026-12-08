@@ -727,6 +727,8 @@ export interface UploadSopContent {
   errors: {
     titleRequired: string
     titleTooLong: string
+    /** Another SOP of the organization already has the title. */
+    titleTaken: string
     fileRequired: string
     /** The file couldn't be added or the SOP couldn't be saved. */
     saveFailed: string
@@ -790,7 +792,7 @@ export interface SopWorkflowContent {
       save: string
       saving: string
       cancel: string
-      errors: { titleRequired: string; titleTooLong: string; descriptionTooLong: string }
+      errors: { titleRequired: string; titleTooLong: string; titleTaken: string; descriptionTooLong: string }
       /** The save failed; what was typed stays in the dialog. */
       failed: string
     }

@@ -1,10 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Pencil } from 'lucide-react'
 import { sopWorkflowEn } from '../../content/workflow.en'
 import type { Sop } from '../../data/mock/types'
 import { formatDate, todayIsoDate } from '../../lib/format'
 import { SOP_DESCRIPTION_MAX } from '../../lib/sopDescription'
-import { SOP_TITLE_MAX, sopTitleProblem } from '../../lib/sopTitle'
+import { SOP_TITLE_MAX, sameSopTitle, SopTitleTakenError, sopTitleProblem } from '../../lib/sopTitle'
 import { Button } from '../ui/Button'
 import { FormDialog } from '../ui/FormDialog'
 import { TextAreaField } from '../ui/TextAreaField'
@@ -107,6 +108,8 @@ function SopDetailsDialog({ sop, onSave, onSaved, onClose }: {
   const [errors, setErrors] = useState<Partial<Record<DetailsField, string>>>({})
   const [touched, setTouched] = useState<Partial<Record<DetailsField, boolean>>>({})
   const [failed, setFailed] = useState(false)
+  // The title the database refused as already used in the organization: shown under Title until the title changes.
+  const [takenTitle, setTakenTitle] = useState<string>()
   const titleRef = useRef<HTMLInputElement>(null)
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const count = (value: string, max: number) => dialog.counter.replace('{count}', String(value.length)).replace('{max}', String(max))
@@ -114,7 +117,8 @@ function SopDetailsDialog({ sop, onSave, onSaved, onClose }: {
   function errorFor(field: DetailsField, value: string) {
     if (field === 'description') return value.trim().length > SOP_DESCRIPTION_MAX ? dialog.errors.descriptionTooLong : undefined
     const problem = sopTitleProblem(value)
-    return problem === 'required' ? dialog.errors.titleRequired : problem === 'too-long' ? dialog.errors.titleTooLong.replace('{max}', String(SOP_TITLE_MAX)) : undefined
+    return problem === 'required' ? dialog.errors.titleRequired : problem === 'too-long' ? dialog.errors.titleTooLong.replace('{max}', String(SOP_TITLE_MAX))
+      : takenTitle !== undefined && sameSopTitle(takenTitle, value) ? dialog.errors.titleTaken : undefined
   }
 
   function blur(field: DetailsField, value: string) {
@@ -140,7 +144,13 @@ function SopDetailsDialog({ sop, onSave, onSaved, onClose }: {
     setFailed(false)
     try {
       await onSave({ title: title.trim(), description: description.trim() })
-    } catch {
+    } catch (reason) {
+      // A title already used goes under Title (focused, so screen readers read it); what was typed stays.
+      if (reason instanceof SopTitleTakenError) {
+        flushSync(() => { setTakenTitle(title); setErrors((current) => ({ ...current, title: dialog.errors.titleTaken })) })
+        titleRef.current?.focus()
+        return false
+      }
       // What was typed stays; the message is announced (role="alert").
       setFailed(true)
       return false

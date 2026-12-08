@@ -95,6 +95,8 @@ export const uploadSopEn: UploadSopContent = {
     saveFailed: 'The SOP could not be saved. Your draft has been kept.',
     titleRequired: 'Enter a title.',
     titleTooLong: 'Enter a title of up to {max} characters.',
+    // Under Title when another SOP of the organization already has it (sop_title_taken, 20261208140000).
+    titleTaken: 'An SOP with this title already exists in your organization.',
     fileRequired: 'Add an SOP file.',
   },
   cancel: { label: 'Cancel', href: '/my-sops' },
