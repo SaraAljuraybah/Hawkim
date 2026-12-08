@@ -21,7 +21,7 @@ import { UploadSopPage } from './UploadSopPage'
 import { CheckAlreadyCompletedError, checkStartFailure } from '../lib/compliance'
 import { sopTitleProblem } from '../lib/sopTitle'
 import { deriveNotifications } from '../lib/notifications'
-import { sopDownloadName, sopFileLabel } from '../lib/sopPresentation'
+import { sopDownloadName, sopFileLabel, sopVersionDownloadName } from '../lib/sopPresentation'
 
 const fixture = vi.hoisted(() => ({ sop: null as Sop | null, userId: 'author', titles: [] as (string | undefined)[], users: [
   { id: 'author', name: 'Main Writer', departmentId: 'home', permissions: ['author'] },
@@ -180,7 +180,9 @@ describe('SOP title presentation without exposing generated serial numbers', () 
   it('uses title-based download names while retaining stored identity, file metadata and routes', () => {
     const before = structuredClone(fixture.sop)
     const html = render(<SopWorkflowPage />)
-    expect(html).toContain('download="Visible Procedure_v1.pdf"')
+    // Version History offers Download; the file is saved as "<title>_v<version>.<ext>" (sopDownloadPaths.test.tsx).
+    expect(html).toContain('aria-label="Download v1"')
+    expect(sopVersionDownloadName(fixture.sop!, fixture.sop!.versions[0])).toBe('Visible Procedure_v1.pdf')
     expect(fixture.sop).toEqual(before)
     expect(sopFileLabel(fixture.sop!)).toBe('Visible Procedure_v1.pdf')
     expect(sopFileLabel({ ...fixture.sop!, fileName: 'uploaded-document.pdf' })).toBe('uploaded-document.pdf')

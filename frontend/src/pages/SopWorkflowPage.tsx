@@ -22,6 +22,7 @@ import { StatusTracker } from '../components/workflow/StatusTracker'
 import { SubmitDialog } from '../components/workflow/SubmitDialog'
 import { SubmitForApprovalDialog } from '../components/workflow/SubmitForApprovalDialog'
 import { VersionHistory } from '../components/workflow/VersionHistory'
+import { sopVersionDownloadName } from '../lib/sopPresentation'
 import { complianceEn } from '../content/compliance.en'
 import { approvalEn } from '../content/approval.en'
 import { internalReviewEn } from '../content/internalReview.en'
@@ -49,7 +50,7 @@ import {
   responseRecipients,
 } from '../lib/workflow'
 import { fetchGuidelineAvailability } from '../services/compliance'
-import { fileUrlOf } from '../services/files'
+import { downloadFileAs, fileUrlOf } from '../services/files'
 import { useDepartments } from '../state/departmentsContext'
 import { useGuidelines } from '../state/guidelinesContext'
 import { useCurrentUser } from '../state/sessionContext'
@@ -402,10 +403,7 @@ export function SopWorkflowPage() {
           }}
           onDownload={(version, fileName) => {
             setMessage('')
-            fileUrlOf(version, fileName).then(
-              (url) => (url ? window.location.assign(url) : announce(content.messages.fileFailed)),
-              () => announce(content.messages.fileFailed),
-            )
+            downloadFileAs(version, fileName).catch(() => announce(content.messages.fileFailed))
           }}
           onDelete={(version, trigger) => {
             triggerRef.current = trigger
@@ -639,6 +637,14 @@ export function SopWorkflowPage() {
           {...(previewing.version.fileType === 'docx'
             ? { docx: { fileKey: `${sop.id}\n${previewing.version.version}\n${previewing.version.storagePath ?? previewing.url}`, text: { loading: loadingEn.label, failed: content.messages.fileFailed } } }
             : {})}
+          // The previewed version's file, "<title>_v<that version>.<ext>" (the browser's own PDF toolbar is hidden).
+          download={{
+            label: content.history.downloadLabel.replace('{version}', previewing.version.version),
+            onDownload: () => {
+              const version = previewing.version
+              downloadFileAs(version, sopVersionDownloadName(sop, version)).catch(() => announce(content.messages.fileFailed))
+            },
+          }}
           onClose={closeOverlay}
         />
       )}

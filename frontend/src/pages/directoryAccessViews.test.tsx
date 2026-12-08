@@ -162,7 +162,9 @@ describe('published directory access remains separate from internal views', () =
   it('permits the published description and download of an SOP they worked on, with no author or review controls', () => {
     const html = render(<SopDetailPage />, '/foreign-reviewed')
     expect(html).toContain('Confidential multiline description')
-    expect(html).toContain('/files/foreign-reviewed.docx')
+    // The file is offered: its named Download and the Word preview (the link itself is never rendered).
+    expect(html).toContain('>Download Document</button>')
+    expect(html).toContain('aria-label="foreign-reviewed (Word document preview)"')
     for (const label of [
       internalReviewEn.actions.accept, internalReviewEn.actions.decline,
       internalReviewEn.actions.complete, internalReviewEn.actions.returnToAuthor,
@@ -176,19 +178,23 @@ describe('published directory access remains separate from internal views', () =
     const html = render(<SopDetailPage />, '/foreign-published')
     expect(html).not.toContain('Confidential multiline description')
     expect(html).not.toContain('/files/foreign-published.docx')
+    expect(html).not.toContain('>Download Document</button>')
+    expect(html).not.toContain('(Word document preview)')
   })
   it('does not open an unpublished directory document or unassigned workflow/review page', () => {
     for (const Page of [SopDetailPage, SopWorkflowPage, ReviewPage]) {
       const html = render(<Page />, '/foreign-private')
       expect(html).not.toContain('Confidential multiline description')
       expect(html).not.toContain('/files/foreign-private.docx')
+    expect(html).not.toContain('>Download Document</button>')
+    expect(html).not.toContain('(Word document preview)')
     }
   })
   it('keeps home-role navigation permissions unchanged', () => {
     fixture.user.permissions = []
     expect(render(<MySopsPage />)).not.toContain('home-owned')
     expect(render(<UploadSopPage />)).not.toContain('Upload SOP')
-    expect(render(<SopDetailPage />, '/foreign-reviewed')).toContain('/files/foreign-reviewed.docx')
+    expect(render(<SopDetailPage />, '/foreign-reviewed')).toContain('>Download Document</button>')
   })
 
   it('shows the no-access panel, without Request Access, for a published SOP they didn\'t work on (a direct link)', () => {
@@ -197,6 +203,8 @@ describe('published directory access remains separate from internal views', () =
     expect(html).toContain('You can open the published SOPs of your department, plus the ones you authored, co-authored, were asked to review or approved.')
     expect(html).not.toContain('Confidential multiline description')
     expect(html).not.toContain('/files/foreign-published.docx')
+    expect(html).not.toContain('>Download Document</button>')
+    expect(html).not.toContain('(Word document preview)')
     expect(html).not.toContain('Request Access')
     expect(html).not.toContain('/requests/new')
   })

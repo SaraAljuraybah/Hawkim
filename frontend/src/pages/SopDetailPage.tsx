@@ -7,25 +7,20 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { loadingEn } from '../content/loading.en'
 import { sopsEn } from '../content/sops.en'
-import type { Sop } from '../data/mock/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { currentVersionOf, useFileUrl } from '../hooks/useFileUrl'
-import { sopDownloadName } from '../lib/sopPresentation'
+import { sopVersionDownloadName } from '../lib/sopPresentation'
 import { formatDate } from '../lib/format'
 import { ADMIN_SOPS_PATH } from '../lib/routes'
 import { directoryAccess } from '../lib/sopAccess'
 import { divisionLabel } from '../lib/userAdmin'
-import { fileUrlOf } from '../services/files'
+import { downloadFileAs } from '../services/files'
 import { useDepartments } from '../state/departmentsContext'
 import { useCurrentUser } from '../state/sessionContext'
 import { useSops } from '../state/sopsContext'
 import { NotFoundPage } from './NotFoundPage'
 
 /** A title-based download name; the stored SOP identifier and uploaded file stay intact. */
-function downloadName(sop: Sop) {
-  return sopDownloadName(sop.title, sop.version, sop.fileType)
-}
-
 /**
  * SOP detail ("/sops/:id"): header, Export PDF and the document viewer (if the user has access).
  * Only published SOPs are in the directory; other ids show Not Found. In the admin portal
@@ -60,16 +55,16 @@ export function SopDetailPage({ admin = false }: { admin?: boolean }) {
     setFileError('')
     setDownloading(true)
     try {
-      const url = await fileUrlOf(currentVersionOf(sop) ?? sop, downloadName(sop))
-      if (!url) throw new Error('Unavailable')
-      window.location.assign(url)
+      // "<title>_v<version>.<ext>" in every browser, whatever the stored object is called (downloadFileAs).
+      const version = currentVersionOf(sop)
+      await downloadFileAs(version ?? sop, sopVersionDownloadName(sop, version))
     } catch { setFileError(content.fileFailed) }
     finally { setDownloading(false) }
   }
-  const stored = !!currentVersionOf(sop)?.storagePath
+  const downloadButton = { onClick: () => void download(), disabled: downloading }
 
   const exportButton = granted && sop.fileType === 'pdf' && fileUrl && (
-    <Button {...(stored ? { onClick: download, disabled: downloading } : { href: fileUrl, download: downloadName(sop) })}>
+    <Button {...downloadButton}>
       <Download aria-hidden="true" className="size-4" strokeWidth={2} />
       {content.exportPdf}
     </Button>
@@ -129,7 +124,7 @@ export function SopDetailPage({ admin = false }: { admin?: boolean }) {
           <>
             <div className="mb-3 flex justify-end">
               <Button
-                {...(stored ? { onClick: download, disabled: downloading } : { href: fileUrl, download: downloadName(sop) })}
+                {...downloadButton}
                 variant="secondary"
                 size="sm"
               >
@@ -146,12 +141,14 @@ export function SopDetailPage({ admin = false }: { admin?: boolean }) {
           </>
         )}
 
-        {/* Without an inline viewer, the PDF opens in a new tab (Export PDF stays in the header). */}
+        {/* Saved only through Export PDF (named after the SOP): the viewer's own toolbar is hidden, and without an
+            inline viewer Export PDF is offered in its place. */}
         {granted && fileUrl && sop.fileType === 'pdf' && (
           <PdfViewer
             url={fileUrl}
             title={content.viewerTitle.replace('{title}', sop.title)}
             fallback={content.fallback}
+            download={{ label: content.exportPdf, onDownload: () => void download(), busy: downloading }}
           />
         )}
       </div>

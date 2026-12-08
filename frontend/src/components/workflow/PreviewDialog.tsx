@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { DocxViewer } from '../sops/DocxViewer'
 import { PdfViewer } from '../sops/PdfViewer'
 
@@ -15,6 +15,12 @@ interface PreviewDialogProps {
   fallback: { text: string; openPdf: string; newTabHint: string }
   /** For a Word file: shown with the Word preview instead of the PDF viewer (`viewerTitle` names it). */
   docx?: { fileKey: string; text: { loading: string; failed: string } }
+  /**
+   * Saves this version's file, named "<SOP title>_v<version>.<ext>" by the caller: a button in the header (and, without an
+   * inline PDF viewer, in its place). The browser's own PDF toolbar is hidden, since it would save the file under the
+   * storage object's name.
+   */
+  download?: { label: string; onDownload: () => void; busy?: boolean }
   /** Called whenever the dialog closes (Close, Escape or backdrop); the caller returns focus. */
   onClose: () => void
 }
@@ -23,7 +29,7 @@ interface PreviewDialogProps {
  * A large modal with the PDF (or Word document) of one version, built on the native <dialog> like the
  * other dialogs: dims and inerts the page and closes on Escape. Focus starts on Close.
  */
-export function PreviewDialog({ title, meta, url, viewerTitle, closeLabel, fallback, docx, onClose }: PreviewDialogProps) {
+export function PreviewDialog({ title, meta, url, viewerTitle, closeLabel, fallback, docx, download, onClose }: PreviewDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
@@ -50,6 +56,18 @@ export function PreviewDialog({ title, meta, url, viewerTitle, closeLabel, fallb
           {title}
         </h2>
         <div className="min-w-0 break-words">{meta}</div>
+        {download && (
+          <button
+            type="button"
+            aria-label={download.label}
+            title={download.label}
+            disabled={download.busy}
+            onClick={download.onDownload}
+            className="ml-auto inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-beige text-maroon transition-colors hover:bg-beige disabled:opacity-60"
+          >
+            <Download aria-hidden="true" className="size-4" strokeWidth={2} />
+          </button>
+        )}
         <button
           ref={closeRef}
           type="button"
@@ -64,7 +82,7 @@ export function PreviewDialog({ title, meta, url, viewerTitle, closeLabel, fallb
         {docx ? (
           <DocxViewer url={url} fileKey={docx.fileKey} label={viewerTitle} text={docx.text} />
         ) : (
-          <PdfViewer url={url} title={viewerTitle} fallback={fallback} />
+          <PdfViewer url={url} title={viewerTitle} fallback={fallback} download={download} />
         )}
       </div>
     </dialog>

@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import { Download, Eye, Trash2 } from 'lucide-react'
 import type { SopWorkflowContent } from '../../content/types'
 import type { Sop, SopVersion } from '../../data/mock/types'
-import { sopDownloadName } from '../../lib/sopPresentation'
+import { sopVersionDownloadName } from '../../lib/sopPresentation'
 import { formatDateTime } from '../../lib/format'
 import { activeVersions, uploaderOf } from '../../lib/workflow'
 import { useUsers } from '../../state/usersContext'
@@ -16,15 +16,13 @@ interface VersionHistoryProps {
   /** Why this version can't be deleted now (undefined: it can). */
   deleteReason: (version: SopVersion) => string | undefined
   onPreview: (version: SopVersion, trigger: HTMLElement) => void
-  /** Downloads a stored file under `fileName` (sample files are plain links). */
+  /** Saves the version's file under `fileName`: "<SOP title>_v<this version>.<ext>". */
   onDownload: (version: SopVersion, fileName: string) => void
   onDelete: (version: SopVersion, trigger: HTMLElement) => void
 }
 
-/** Title-based download name of a version; the original stored file is unchanged. */
-function versionDownloadName(sop: Sop, version: SopVersion) {
-  return sopDownloadName(sop.title, version.version, version.fileType)
-}
+/** Title-based download name of a version (its own number, not the SOP's current one); the stored file is unchanged. */
+const versionDownloadName = (sop: Sop, version: SopVersion) => sopVersionDownloadName(sop, version)
 
 /**
  * SOP history: every version that wasn't deleted, newest first, with who uploaded it
@@ -57,19 +55,12 @@ export function VersionHistory({ sop, content, userId, deleteReason, onPreview, 
           onClick={(event: MouseEvent<HTMLButtonElement>) => onPreview(version, event.currentTarget)}
         />
       ),
-      download: version.storagePath ? (
+      download: (
         <IconButton
           label={fill(text.downloadLabel, version)}
           icon={Download}
+          disabledReason={available ? undefined : text.unavailable.demo}
           onClick={() => onDownload(version, versionDownloadName(sop, version))}
-        />
-      ) : (
-        <IconButton
-          label={fill(text.downloadLabel, version)}
-          icon={Download}
-          href={version.fileUrl}
-          download={versionDownloadName(sop, version)}
-          disabledReason={version.fileUrl ? undefined : text.unavailable.demo}
         />
       ),
       delete: (

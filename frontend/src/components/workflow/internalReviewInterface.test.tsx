@@ -268,6 +268,8 @@ describe('historical review pages cannot reveal a later unassigned version', () 
     expect(detail).toContain('Removed')
     expect(detail).not.toContain('private-revision')
     expect(detail).not.toContain('/private-v2')
+    // v1 is a PDF: a Word preview here would be v2's file (its link is never rendered).
+    expect(detail).not.toContain('(Word document preview)')
     expect(detail).not.toContain('Private v2 guideline')
     expect(detail).not.toContain('>Complete Review<')
     expect(detail).not.toContain('>Return to Author<')
@@ -278,7 +280,8 @@ describe('historical review pages cannot reveal a later unassigned version', () 
     expect(report).not.toContain('Private v2 guideline')
     fixture.userId = 'reviewer-b'
     expect(render(<ReviewPage />)).toContain('>Accept Review<')
-    expect(render(<ReviewPage />)).toContain('/private-v2.docx')
+    // v2's file is offered to the new reviewer (its Word preview, named for v2).
+    expect(render(<ReviewPage />)).toMatch(/aria-label="[^"]*\(Word document preview\)"/)
     expect(JSON.stringify(fixture.sop.internalReviewRounds!.slice(0, -1))).toBe(history)
   })
 })

@@ -29,11 +29,11 @@ import type { ApprovalDecisionSnapshot, Sop } from '../data/mock/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { currentVersionOf, useFileUrl } from '../hooks/useFileUrl'
 import { checkRequired, complianceScore, currentCheck, verdictOf } from '../lib/compliance'
-import { sopDownloadName, sopFileLabel } from '../lib/sopPresentation'
+import { sopFileLabel, sopVersionDownloadName } from '../lib/sopPresentation'
 import { formatReviewDateTime as formatDateTime } from '../lib/format'
 import { reviewCompliancePath } from '../lib/routes'
 import { reviewSopForUser } from '../lib/reviewAccess'
-import { fileUrlOf } from '../services/files'
+import { downloadFileAs } from '../services/files'
 import { activeApprovalSubmission, currentDueAt, currentReviewer, isOverdue, latestReturn, pendingPeople } from '../lib/workflow'
 import { useDepartments } from '../state/departmentsContext'
 import { useCurrentUser } from '../state/sessionContext'
@@ -43,11 +43,6 @@ import { MessageScreen } from '../components/layout/MessageScreen'
 import { NotFoundPage } from './NotFoundPage'
 
 type DialogName = 'complete' | 'returnReviewer' | 'approve' | 'returnApprover' | 'publish'
-
-/** A title-based download name; the stored SOP identifier and uploaded file stay intact. */
-function downloadName(sop: Sop) {
-  return sopDownloadName(sop.title, sop.version, sop.fileType)
-}
 
 function Section({ id, title, children, className = '' }: { id: string; title: string; children: ReactNode; className?: string }) {
   return (
@@ -146,13 +141,12 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
     setFileError('')
     setDownloading(true)
     try {
-      const url = await fileUrlOf(currentVersionOf(sop) ?? sop, downloadName(sop))
-      if (!url) throw new Error('Unavailable')
-      window.location.assign(url)
+      // "<title>_v<version>.<ext>" in every browser, whatever the stored object is called (downloadFileAs).
+      const version = currentVersionOf(sop)
+      await downloadFileAs(version ?? sop, sopVersionDownloadName(sop, version))
     } catch { setFileError(text.fileFailed) }
     finally { setDownloading(false) }
   }
-  const stored = !!currentVersionOf(sop)?.storagePath
 
   /** Runs an action, says what happened, and moves focus to the message (the buttons change). */
   function act(action: () => void, done: string) {
@@ -357,7 +351,7 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
             </div>
           </div>
           {fileUrl && (
-            <Button {...(stored ? { onClick: download, disabled: downloading } : { href: fileUrl, download: downloadName(sop) })} size="sm" variant="secondary" className="self-start sm:self-auto">
+            <Button onClick={() => void download()} disabled={downloading} size="sm" variant="secondary" className="self-start sm:self-auto">
               <Download aria-hidden="true" className="size-4" strokeWidth={2} />
               {text.file.download}
             </Button>
@@ -370,6 +364,7 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
               url={fileUrl}
               title={text.file.viewerTitle.replace('{title}', sop.title)}
               fallback={text.file.fallback}
+              download={{ label: text.file.download, onDownload: () => void download(), busy: downloading }}
             />
           </div>
         )}

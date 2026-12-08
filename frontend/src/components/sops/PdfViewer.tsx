@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { ExternalLink, FileText } from 'lucide-react'
+import { Download, ExternalLink, FileText } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { withoutViewerToolbar } from '../../lib/pdfViewerUrl'
 
 /** Whether the browser can show PDFs inline (false on most phones). */
 const canShowPdfInline = typeof navigator === 'undefined' || navigator.pdfViewerEnabled !== false
@@ -12,13 +13,38 @@ interface PdfViewerProps {
   fallback: { text: string; openPdf: string; newTabHint: string }
   /** The viewer's height (default 70% of the screen, at least 28rem). */
   heightClassName?: string
+  /**
+   * An SOP file: saved only through this Download (named "<SOP title>_v<version>.<ext>" by the caller). The browser's
+   * own viewer toolbar is hidden (#toolbar=0, Chrome and Edge): its download button would save the file under the
+   * storage object's name; the page shows its own named Download beside the viewer. Without an inline viewer, this
+   * Download replaces opening the PDF in a new tab.
+   */
+  download?: { label: string; onDownload: () => void; busy?: boolean }
+}
+
+function DownloadButton({ download }: { download: NonNullable<PdfViewerProps['download']> }) {
+  return (
+    <Button onClick={download.onDownload} disabled={download.busy} variant="secondary">
+      <Download aria-hidden="true" className="size-4" strokeWidth={2} />
+      {download.label}
+    </Button>
+  )
 }
 
 /**
- * The PDF shown inline (SOP detail page, review page). Browsers without an inline
- * viewer get a button that opens it in a new tab instead.
+ * The PDF shown inline (SOP detail page, review page, version preview, GVP version). Browsers without an inline
+ * viewer get a button that opens it in a new tab instead (for an SOP file: Download, see `download`).
  */
-export function PdfViewer({ url, title, fallback, heightClassName = 'h-[70vh] min-h-[28rem]' }: PdfViewerProps) {
+export function PdfViewer({ url, title, fallback, heightClassName = 'h-[70vh] min-h-[28rem]', download }: PdfViewerProps) {
+  if (download) {
+    return canShowPdfInline ? (
+      <iframe src={withoutViewerToolbar(url)} title={title} className={`block w-full rounded-lg border-0 bg-beige ${heightClassName}`} />
+    ) : (
+      <AccessPanel icon={<FileText className="size-6" strokeWidth={1.75} />} title={fallback.text}>
+        <DownloadButton download={download} />
+      </AccessPanel>
+    )
+  }
   return canShowPdfInline ? (
     <iframe src={url} title={title} className={`block w-full rounded-lg border-0 bg-beige ${heightClassName}`} />
   ) : (

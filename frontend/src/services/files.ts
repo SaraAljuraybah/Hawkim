@@ -9,6 +9,7 @@ import type { SopFileType } from '../data/mock/types'
 import type { StoredFile } from './sops'
 import { fileTooLarge, SOP_FILE_MAX_BYTES } from '../lib/fileLimits'
 import { localFileUrl } from '../lib/prototypeFiles'
+import { saveBlobAs } from '../lib/saveFile'
 import { supabase } from './supabase'
 import { organizationFolder } from './organizationFolder'
 
@@ -65,4 +66,18 @@ export async function signedFileUrl(storagePath: string, downloadName?: string):
 export async function fileUrlOf(file: { storagePath?: string; fileUrl?: string }, downloadName?: string): Promise<string | undefined> {
   if (file.storagePath) return signedFileUrl(file.storagePath, downloadName)
   return localFileUrl(file.fileUrl)
+}
+
+/**
+ * Saves an SOP file under `name` ("<SOP title>_v<version>.<ext>", sopVersionDownloadName), whatever the stored object
+ * is called. The file is read through a fresh signed link (or a sample file's URL) and saved from the browser's memory
+ * (saveBlobAs), so the saved name is exactly `name` in every browser, Arabic and spaces included, and never the storage
+ * object's name. The stored file and its file_name are unchanged.
+ */
+export async function downloadFileAs(file: { storagePath?: string; fileUrl?: string }, name: string): Promise<void> {
+  const url = await fileUrlOf(file)
+  if (!url) throw new Error('The file is unavailable')
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`The file could not be read (HTTP ${response.status})`)
+  saveBlobAs(await response.blob(), name)
 }
