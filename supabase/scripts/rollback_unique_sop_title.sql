@@ -27,8 +27,8 @@ begin
   if not exists (select 1 from public.departments d where d.id = p_department_id and d.removed_at is null) then
     raise exception 'The home department is unavailable' using errcode = 'check_violation';
   end if;
-  if p_title is null or length(btrim(p_title)) not between 1 and 150 then
-    raise exception 'A title of up to 150 characters is required' using errcode = 'check_violation';
+  if p_title is null or length(btrim(p_title)) not between 1 and 100 then
+    raise exception 'A title of up to 100 characters is required' using errcode = 'check_violation';
   end if;
   if length(btrim(coalesce(p_description, ''))) > 1000 then
     raise exception 'The description must be at most 1000 characters' using errcode = 'check_violation';
@@ -69,8 +69,8 @@ begin
   if sop.status = 'published' then
     raise exception 'The SOP details can''t change once the SOP is published' using errcode = 'check_violation';
   end if;
-  if length(new_title) not between 1 and 150 then
-    raise exception 'The title is required and must be at most 150 characters' using errcode = 'check_violation';
+  if length(new_title) not between 1 and 100 then
+    raise exception 'The title is required and must be at most 100 characters' using errcode = 'check_violation';
   end if;
   if length(new_description) > 1000 then
     raise exception 'The description must be at most 1000 characters' using errcode = 'check_violation';

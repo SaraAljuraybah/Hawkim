@@ -292,8 +292,8 @@ describe('saving SOPs and versions', () => {
   })
 
   it('refuses blank or overlong titles before calling the database and trims accepted titles', async () => {
-    for (const title of ['', '  ', 'x'.repeat(151)]) {
-      await expect(createSop({ title, departmentId: 'information-technology', file })).rejects.toThrow(/1 to 150/)
+    for (const title of ['', '  ', 'x'.repeat(101)]) {
+      await expect(createSop({ title, departmentId: 'information-technology', file })).rejects.toThrow(/1 to 100/)
     }
     expect(rpc).not.toHaveBeenCalled()
     rpc.mockResolvedValue({ data: 'uuid-new', error: null })
@@ -301,13 +301,13 @@ describe('saving SOPs and versions', () => {
     expect(rpc).toHaveBeenLastCalledWith('create_sop', expect.objectContaining({ p_title: 'Backup' }))
   })
 
-  it('uses the existing 150 UTF-16-unit title limit for supplementary Unicode characters', async () => {
-    const title = '😀'.repeat(75)
+  it('uses the existing 100 UTF-16-unit title limit for supplementary Unicode characters', async () => {
+    const title = '😀'.repeat(50)
     rpc.mockResolvedValue({ data: 'uuid-new', error: null })
     await createSop({ title, departmentId: 'information-technology', file })
     expect(rpc).toHaveBeenLastCalledWith('create_sop', expect.objectContaining({ p_title: title }))
     rpc.mockClear()
-    await expect(createSop({ title: title + 'x', departmentId: 'information-technology', file })).rejects.toThrow(/1 to 150/)
+    await expect(createSop({ title: title + 'x', departmentId: 'information-technology', file })).rejects.toThrow(/1 to 100/)
     expect(rpc).not.toHaveBeenCalled()
   })
 
