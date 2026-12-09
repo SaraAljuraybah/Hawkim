@@ -23,8 +23,8 @@ export function DivisionForm({ division, divisions = [], onClose, onSaved }: {
   const [description, setDescription] = useState(division?.description ?? '')
   const [attempted, setAttempted] = useState(false)
   const [error, setError] = useState('')
-  // The name the database refused as already used: shown under Name until the name changes.
-  const [takenName, setTakenName] = useState<string>()
+  // The name the database refused as already used, with its message: shown under Name until the name changes.
+  const [takenName, setTakenName] = useState<{ name: string; message: string }>()
   // The email the database refused as already used (by another division, or by a department: 20261208130000), with
   // the message to show under Email until the email changes.
   const [takenEmail, setTakenEmail] = useState<{ email: string; message: string }>()
@@ -35,8 +35,10 @@ export function DivisionForm({ division, divisions = [], onClose, onSaved }: {
   const nameInvalid = !name.trim() || name.trim().length > 100
   // Already used: by another division in the loaded list (checked before saving, comparing names as save_division
   // does), or refused by the database (a division added since the list loaded) until the name changes. One message.
-  const nameTaken = divisionNameTaken(divisions, name, division?.id) || (takenName !== undefined && sameName(takenName, name))
-  const nameError = nameInvalid ? text.requiredName : nameTaken ? text.duplicateDivisionName : undefined
+  // A department's name is refused by the database ('name_in_use_unit', 20261208160000), with its own message.
+  const nameRefused = takenName !== undefined && sameName(takenName.name, name) ? takenName.message : undefined
+  const nameTaken = divisionNameTaken(divisions, name, division?.id) || nameRefused !== undefined
+  const nameError = nameInvalid ? text.requiredName : divisionNameTaken(divisions, name, division?.id) ? text.duplicateDivisionName : nameRefused
   // One email per active division of the organization, compared ignoring case and spaces (20261206160000).
   const emailTaken = divisionEmailTaken(divisions, email, division?.id)
   const emailRefused = takenEmail !== undefined && sameName(takenEmail.email, email) ? takenEmail.message : undefined
@@ -57,7 +59,7 @@ export function DivisionForm({ division, divisions = [], onClose, onSaved }: {
       try { await saveDivision({ name, email, description }, division); onSaved?.() }
       catch (reason) {
         // A name already used goes under Name (focused, so screen readers read it); other refusals below the form.
-        if (reason instanceof DuplicateNameError) { flushSync(() => setTakenName(name)); nameRef.current?.focus() }
+        if (reason instanceof DuplicateNameError) { flushSync(() => setTakenName({ name, message: reason.message })); nameRef.current?.focus() }
         else if (reason instanceof DuplicateDivisionEmailError || reason instanceof DuplicateUnitEmailError) {
           flushSync(() => setTakenEmail({ email, message: reason.message })); emailRef.current?.focus()
         }

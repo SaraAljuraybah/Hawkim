@@ -371,3 +371,27 @@ describe('delete department dialog', () => {
     expect(onClose).toHaveBeenCalledOnce(); expect(host.remove).not.toHaveBeenCalled()
   })
 })
+
+describe('a division name used by a department (name_in_use_unit, 20261208160000)', () => {
+  const field = (component: () => Element, name: string) => elements(render(component)).find((item) => item.props.name === name)!
+  const nameField = (component: () => Element) => field(component, 'divisionName').props
+  it.each([['Add', undefined], ['Edit', division]])('%s Division: shows the shared message under Name only, focused, until the name changes', async (_, edited) => {
+    host.save.mockRejectedValueOnce(new DuplicateNameError('unit'))
+    const component = () => DivisionForm({ division: edited, divisions: [], onClose: vi.fn() }) as Element
+    if (!edited) {
+      change(field(component, 'divisionName'), 'Clinical Research and Development')
+      change(field(component, 'divisionEmail'), 'crd@test.invalid')
+      change(field(component, 'divisionDescription'), 'Trials')
+    } else change(field(component, 'divisionName'), 'Clinical Research and Development')
+    render(component)
+    const [nameFocus, emailFocus] = focusable()
+    await expect(confirm(render(component))).resolves.toBe(false)
+    expect(nameField(component).error).toBe('This name is already used by another department or division.')
+    expect(field(component, 'divisionEmail').props.error).toBeUndefined()
+    expect(nameFocus).toHaveBeenCalledOnce()
+    expect(emailFocus).not.toHaveBeenCalled()
+    expect(renderToStaticMarkup(render(component))).not.toContain('role="alert"')
+    change(field(component, 'divisionName'), 'Clinical Research')
+    expect(nameField(component).error).toBeUndefined()
+  })
+})

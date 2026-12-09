@@ -3,12 +3,13 @@ import { organizationAdminEn as text } from '../content/organizationAdmin.en'
 /**
  * A save refused because another active division or department of the organization already has this name
  * (save_division / save_department, errcode 23505). Shown under the Name field, not as a form error.
+ * 'unit': a department and a division (or a name differing only in runs of spaces) ('name_in_use_unit', 20261208160000).
  * Kept apart from services/organizationAdmin so the dialogs can tell it apart even where that module is mocked.
  */
 export class DuplicateNameError extends Error {
-  readonly entity: 'division' | 'department'
-  constructor(entity: 'division' | 'department') {
-    super(entity === 'division' ? text.duplicateDivisionName : text.duplicateDepartmentName)
+  readonly entity: 'division' | 'department' | 'unit'
+  constructor(entity: 'division' | 'department' | 'unit') {
+    super(entity === 'division' ? text.duplicateDivisionName : entity === 'department' ? text.duplicateDepartmentName : text.duplicateUnitName)
     this.name = 'DuplicateNameError'
     this.entity = entity
   }

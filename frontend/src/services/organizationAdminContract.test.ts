@@ -37,9 +37,9 @@ describe('the duplicate-name refusals (23505) match between the database and the
     expect((error as DuplicateNameError).entity).toBe(entity)
   })
 
-  it('save_division raises only the name and the email refusals (20261206160000, 20261208130000), each recognised by the app', () => {
+  it('save_division raises only the name and the email refusals (20261206160000, 20261208130000, 20261208160000), each recognised by the app', () => {
     const { file, body } = latestDefinition('save_division')
-    expect(uniqueViolations(body), file).toEqual(['Division name already exists', 'Division email already exists', 'email_in_use_unit'])
+    expect(uniqueViolations(body), file).toEqual(['Division name already exists', 'name_in_use_unit', 'Division email already exists', 'email_in_use_unit'])
     expect(serviceSource).toContain("error.message === 'Division email already exists'")
     expect(managementError({ code: '23505', message: 'Division email already exists' })).toBeInstanceOf(DuplicateDivisionEmailError)
   })
@@ -51,8 +51,42 @@ describe('the duplicate-name refusals (23505) match between the database and the
     expect(managementError({ code: '23505', message: 'email_in_use_unit' })).toBeInstanceOf(DuplicateUnitEmailError)
   })
 
+  it.each(['save_department', 'save_division', 'guard_unit_name'])('%s raises the shared name refusal (20261208160000), recognised by the app', (fn) => {
+    const { file, body } = latestDefinition(fn)
+    expect(uniqueViolations(body), file).toContain('name_in_use_unit')
+    expect(serviceSource).toContain("error.message === 'name_in_use_unit'")
+    const error = managementError({ code: '23505', message: 'name_in_use_unit' })
+    expect(error).toBeInstanceOf(DuplicateNameError)
+    expect(error.message).toBe('This name is already used by another department or division.')
+  })
+
+  it('save_department and save_division check the name after their own name check and before the email check', () => {
+    for (const fn of ['save_department', 'save_division']) {
+      const violations = uniqueViolations(latestDefinition(fn).body)
+      expect(violations.indexOf('name_in_use_unit')).toBe(1)
+      expect(violations.indexOf('email_in_use_unit')).toBeGreaterThan(1)
+    }
+  })
+
+  it('compares names trimmed, ignoring case, runs of spaces as one, across active departments and divisions only', () => {
+    const key = latestDefinition('unit_name_key').body
+    expect(key).toContain("pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_name, '')), '[[:space:]]+', ' ', 'g')")
+    expect(key).toContain('pg_catalog.lower(')
+    const inUse = latestDefinition('unit_name_in_use').body
+    expect(inUse).toContain('d.removed_at is null')
+    expect(inUse).toContain('v.is_active is not false')
+    // A row that keeps its own name always saves.
+    expect(latestDefinition('guard_unit_name').body).toContain("tg_op = 'UPDATE' and public.unit_name_key(old.name) = public.unit_name_key(new.name)")
+    const sql = plain(migrations[Object.keys(migrations).find((file) => file.endsWith('20261208160000_unique_unit_name.sql'))!])
+    expect(sql).toMatch(/create trigger departments_unit_name_guard before insert or update of name on public\.departments/)
+    expect(sql).toMatch(/create trigger divisions_unit_name_guard before insert or update of name on public\.divisions/)
+    // No existing row is changed.
+    const outsideFunctions = sql.replace(/\$(function)?\$[\s\S]*?\$\1\$/g, '')
+    expect(outsideFunctions).not.toMatch(/\b(update|delete\s+from|insert\s+into)\s+public\.(departments|divisions)\b/i)
+  })
+
   it('reads the latest definitions (not an older migration)', () => {
-    expect(latestDefinition('save_division').file).toMatch(/20261208130000_unique_unit_email\.sql$/)
-    expect(latestDefinition('save_department').file).toMatch(/20261208130000_unique_unit_email\.sql$/)
+    expect(latestDefinition('save_division').file).toMatch(/20261208160000_unique_unit_name\.sql$/)
+    expect(latestDefinition('save_department').file).toMatch(/20261208160000_unique_unit_name\.sql$/)
   })
 })

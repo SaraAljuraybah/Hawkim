@@ -111,3 +111,24 @@ describe('the Add/Edit Department page: an email the server finds already used (
     expect(host.save).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('the Add/Edit Department page: a name used by a division (name_in_use_unit, 20261208160000)', () => {
+  it.each([['Add Department', {}], ['Edit Department', { id: 'home' }]])('%s: shows the shared message under Name only and moves focus there', async (_, params) => {
+    host.save.mockRejectedValue(new DuplicateNameError('unit'))
+    host.params = params
+    change('division', 'medical')
+    change('name', 'Clinical Research and Development')
+    change('description', 'Runs the trials')
+    change('email', 'crd@hawkim.test')
+    render()
+    // The refs in the page's order: division, name, description, email, save error.
+    const focus = host.refs.map((ref) => { const spy = vi.fn(); ref.current = { focus: spy }; return spy })
+    await submit()
+    expect(host.save).toHaveBeenCalledOnce()
+    expect(field('name').props.error).toBe('This name is already used by another department or division.')
+    expect(field('email').props.error).toBeUndefined()
+    expect(focus[1]).toHaveBeenCalled()
+    expect(focus[4]).not.toHaveBeenCalled()
+    expect(host.navigate).not.toHaveBeenCalled()
+  })
+})

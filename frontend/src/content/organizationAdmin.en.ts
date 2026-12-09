@@ -71,6 +71,9 @@ export const organizationAdminEn = {
   // Under the Name field when another active division or department already has the name (23505).
   duplicateDivisionName: 'A division with this name already exists. Please choose a different name.',
   duplicateDepartmentName: 'A department with this name already exists. Please choose a different name.',
+  // Under the Name field when another active department or division of the organization already has the name (trimmed,
+  // ignoring case, runs of spaces as one; name_in_use_unit, 23505, 20261208160000).
+  duplicateUnitName: 'This name is already used by another department or division.',
   // Under the Email field when another active division of the organization already has the email (23505).
   duplicateDivisionEmail: 'This email is already used by another division.',
   // Under the Email field when another active department or division of the organization already has the email

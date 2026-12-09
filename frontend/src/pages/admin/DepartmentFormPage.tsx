@@ -83,8 +83,8 @@ function DepartmentForm({ snapshot, department }: { snapshot: ManagementSnapshot
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState('')
-  // The name the database refused as already used: shown under Name until the name changes.
-  const [takenName, setTakenName] = useState<string>()
+  // The name the database refused as already used, with its message: shown under Name until the name changes.
+  const [takenName, setTakenName] = useState<{ name: string; message: string }>()
   // The email the database refused as already used by another department or division (20261208130000): shown under
   // Email until the email changes.
   const [takenEmail, setTakenEmail] = useState<string>()
@@ -114,7 +114,7 @@ function DepartmentForm({ snapshot, department }: { snapshot: ManagementSnapshot
       const problem = problems[field]
       return problem && messages[problem]
     }
-    const name = errorOf('name') ?? (takenName !== undefined && sameName(takenName, input.name) ? orgText.duplicateDepartmentName : undefined)
+    const name = errorOf('name') ?? (takenName !== undefined && sameName(takenName.name, input.name) ? takenName.message : undefined)
     const email = errorOf('email') ?? (takenEmail !== undefined && sameName(takenEmail, input.email) ? orgText.duplicateUnitEmail : undefined)
     return { divisionId: errorOf('divisionId'), name, description: errorOf('description'), email }
   }
@@ -145,7 +145,7 @@ function DepartmentForm({ snapshot, department }: { snapshot: ManagementSnapshot
     } catch (reason) {
       // A name or email already used goes under its field (focused, so screen readers read it); other refusals above the buttons.
       if (reason instanceof DuplicateNameError) {
-        flushSync(() => { setBusy(false); setTakenName(values.name); setErrors((prev) => ({ ...prev, name: orgText.duplicateDepartmentName })) })
+        flushSync(() => { setBusy(false); setTakenName({ name: values.name, message: reason.message }); setErrors((prev) => ({ ...prev, name: reason.message })) })
         nameRef.current?.focus()
         return
       }

@@ -307,3 +307,31 @@ describe('saving from the department dialog', () => {
     expect(field(render(props), 'departmentEmail').props.error).toBeUndefined()
   })
 })
+
+describe('a name used by a division or another department (name_in_use_unit, 20261208160000)', () => {
+  it.each([
+    ['Add', { divisionId: 'medical' }],
+    ['Edit', { department: qa }],
+  ] as [string, Partial<Props>][])('%s Department: shows the shared message under Name only, focused, until the name changes', async (_, props) => {
+    host.save.mockRejectedValue(new DuplicateNameError('unit'))
+    change(render(props), 'departmentName', 'Clinical Research and Development')
+    change(render(props), 'departmentEmail', 'crd@test.invalid')
+    change(render(props), 'departmentDescription', 'Runs the trials')
+    render(props)
+    const [nameFocus, , emailFocus] = focusable()
+    await expect(confirm(render(props))).resolves.toBe(false)
+    expect(field(render(props), 'departmentName').props.error).toBe('This name is already used by another department or division.')
+    expect(field(render(props), 'departmentEmail').props.error).toBeUndefined()
+    expect(nameFocus).toHaveBeenCalled()
+    expect(emailFocus).not.toHaveBeenCalled()
+    expect(elements(render(props)).some((item) => item.props.role === 'alert')).toBe(false)
+    // The same name again (any case) is refused before saving; another name clears it once the field is checked again.
+    host.save.mockClear()
+    change(render(props), 'departmentName', 'clinical research and development')
+    await expect(confirm(render(props))).resolves.toBe(false)
+    expect(host.save).not.toHaveBeenCalled()
+    change(render(props), 'departmentName', 'Clinical Research')
+    ;(field(render(props), 'departmentName').props.onBlur as () => void)()
+    expect(field(render(props), 'departmentName').props.error).toBeUndefined()
+  })
+})

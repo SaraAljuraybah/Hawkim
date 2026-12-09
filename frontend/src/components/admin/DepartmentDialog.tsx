@@ -53,8 +53,8 @@ export function DepartmentForm({ snapshot, department, divisionId, onClose, onSa
   const [errors, setErrors] = useState<FieldErrors>({})
   const [attempted, setAttempted] = useState(false)
   const [error, setError] = useState('')
-  // The name the database refused as already used: shown under Name until the name changes.
-  const [takenName, setTakenName] = useState<string>()
+  // The name the database refused as already used, with its message: shown under Name until the name changes.
+  const [takenName, setTakenName] = useState<{ name: string; message: string }>()
   // The email the database refused as already used by another department or division (20261208130000): shown under
   // Email until the email changes.
   const [takenEmail, setTakenEmail] = useState<string>()
@@ -80,7 +80,7 @@ export function DepartmentForm({ snapshot, department, divisionId, onClose, onSa
   function errorsFor(input: DepartmentFormValues): FieldErrors {
     const problems = departmentFormProblems(input, snapshot, { editingId: department?.id })
     const found: FieldErrors = Object.fromEntries(FIELD_ORDER.map((field) => [field, problems[field] && messages[problems[field]]]))
-    if (!found.name && takenName !== undefined && sameName(takenName, input.name)) found.name = orgText.duplicateDepartmentName
+    if (!found.name && takenName !== undefined && sameName(takenName.name, input.name)) found.name = takenName.message
     if (!found.email && takenEmail !== undefined && sameName(takenEmail, input.email)) found.email = orgText.duplicateUnitEmail
     return found
   }
@@ -110,7 +110,7 @@ export function DepartmentForm({ snapshot, department, divisionId, onClose, onSa
       } catch (reason) {
         // A name or email already used goes under its field (focused, so screen readers read it); other refusals below the form.
         if (reason instanceof DuplicateNameError) {
-          flushSync(() => { setTakenName(values.name); setErrors((previous) => ({ ...previous, name: orgText.duplicateDepartmentName })) })
+          flushSync(() => { setTakenName({ name: values.name, message: reason.message }); setErrors((previous) => ({ ...previous, name: reason.message })) })
           nameRef.current?.focus()
         } else if (reason instanceof DuplicateUnitEmailError) {
           flushSync(() => { setTakenEmail(values.email); setErrors((previous) => ({ ...previous, email: orgText.duplicateUnitEmail })) })
