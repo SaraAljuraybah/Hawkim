@@ -636,7 +636,7 @@ export function SopWorkflowPage() {
         title={dialogs.deleteVersion.title.replace('{version}', deleting?.version ?? '')}
         wrapTitle
         // One bullet per reason: a check running on this version (stopped by the delete) first, then what is removed,
-        // and that it can't be undone.
+        // ending with "This can't be undone." (a single line when no check is running).
         descriptionItems={[
           ...(deletingChecked ? [dialogs.deleteVersion.checkRunning] : []),
           [
@@ -644,8 +644,8 @@ export function SopWorkflowPage() {
             ...(deleting?.version === sop.version && previousVersion
               ? [dialogs.deleteVersion.currentNote.replace('{previous}', previousVersion.version)]
               : []),
+            dialogs.deleteVersion.permanent,
           ].join(' '),
-          dialogs.deleteVersion.permanent,
         ]}
         cancelLabel={dialogs.deleteVersion.keep}
         confirmLabel={dialogs.deleteVersion.confirm}

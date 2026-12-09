@@ -57,6 +57,7 @@ const LAST = 'This is the last version. Deleting it will delete the whole SOP.'
 const IN_REVIEW = 'Deleting it withdraws every pending and accepted review request, and the reviewers will see your justification.'
 const DELETED = 'The SOP is permanently deleted with all its versions and files, reviews, comments and history.'
 const PERMANENT = "This can't be undone."
+const FINAL = `${DELETED} ${PERMANENT}`
 const REMOVED_V2 = 'v2 will be removed from the SOP history, and its compliance reports will no longer be listed. v1 becomes the current version.'
 
 const person = (id: string): User => ({ id, name: id, email: `${id}@test.invalid`, initials: 'XX', departmentId: 'home', permissions: ['author'] })
@@ -111,7 +112,7 @@ describe('A. Deleting the version a compliance check is running on', () => {
     askToDelete('2')
     const dialog = versionDialog()
     expect(dialog.props.open).toBe(true)
-    expect(dialog.props.descriptionItems).toEqual([CHECK_VERSION, REMOVED_V2, PERMANENT])
+    expect(dialog.props.descriptionItems).toEqual([CHECK_VERSION, `${REMOVED_V2} ${PERMANENT}`])
     expect(dialog.props.description).toBeUndefined()
     expect(dialog.props).toMatchObject({ confirmLabel: 'Delete', cancelLabel: 'Cancel', confirmVariant: 'danger', wrapTitle: true })
     expect(sopDialog()).toBeUndefined()
@@ -126,11 +127,11 @@ describe('A. Deleting the version a compliance check is running on', () => {
   it('another version, or none being checked: what is removed and that it can’t be undone, and the same red Delete', () => {
     fixture.sops = [sop([version('1'), version('2')], [check('2')])]
     askToDelete('1')
-    expect(versionDialog().props.descriptionItems).toEqual(['v1 will be removed from the SOP history, and its compliance reports will no longer be listed.', PERMANENT])
+    expect(versionDialog().props.descriptionItems).toEqual([`v1 will be removed from the SOP history, and its compliance reports will no longer be listed. ${PERMANENT}`])
     expect(versionDialog().props).toMatchObject({ confirmLabel: 'Delete', confirmVariant: 'danger' })
     fixture.slots = []; fixture.sops = [sop([version('1'), version('2')])]
     askToDelete('2')
-    expect(versionDialog().props.descriptionItems).toEqual([REMOVED_V2, PERMANENT])
+    expect(versionDialog().props.descriptionItems).toEqual([`${REMOVED_V2} ${PERMANENT}`])
   })
 })
 
@@ -178,14 +179,14 @@ describe('C. The delete dialog (My SOPs, and the last version)', () => {
   }
 
   it.each([
-    ['My SOPs', {}, [DELETED, PERMANENT]],
-    ['My SOPs, check running', { checkRunning: true }, [CHECK_SOP, DELETED, PERMANENT]],
-    ['My SOPs, in review', { inReview: true }, [IN_REVIEW, DELETED, PERMANENT]],
-    ['My SOPs, in review, check running', { inReview: true, checkRunning: true }, [CHECK_SOP, IN_REVIEW, DELETED, PERMANENT]],
-    ['last version (draft)', { lastVersion: '1' }, [LAST, DELETED, PERMANENT]],
-    ['last version, check running', { lastVersion: '1', checkRunning: true }, [CHECK_VERSION, LAST, DELETED, PERMANENT]],
-    ['last version, in review', { lastVersion: '1', inReview: true }, [LAST, IN_REVIEW, DELETED, PERMANENT]],
-    ['last version, in review, check running', { lastVersion: '1', inReview: true, checkRunning: true }, [CHECK_VERSION, LAST, IN_REVIEW, DELETED, PERMANENT]],
+    ['My SOPs', {}, [FINAL]],
+    ['My SOPs, check running', { checkRunning: true }, [CHECK_SOP, FINAL]],
+    ['My SOPs, in review', { inReview: true }, [IN_REVIEW, FINAL]],
+    ['My SOPs, in review, check running', { inReview: true, checkRunning: true }, [CHECK_SOP, IN_REVIEW, FINAL]],
+    ['last version (draft)', { lastVersion: '1' }, [LAST, FINAL]],
+    ['last version, check running', { lastVersion: '1', checkRunning: true }, [CHECK_VERSION, LAST, FINAL]],
+    ['last version, in review', { lastVersion: '1', inReview: true }, [LAST, IN_REVIEW, FINAL]],
+    ['last version, in review, check running', { lastVersion: '1', inReview: true, checkRunning: true }, [CHECK_VERSION, LAST, IN_REVIEW, FINAL]],
   ] as const)('%s: one bullet per reason, in order', (_, props, bullets) => {
     const shown = dialog(props)
     expect(shown.props.descriptionItems).toEqual(bullets)

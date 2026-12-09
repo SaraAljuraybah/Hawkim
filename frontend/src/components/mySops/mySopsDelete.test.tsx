@@ -155,7 +155,9 @@ describe('the Delete SOP dialog', () => {
   it('names the SOP, warns that it is permanent and asks for a required justification', () => {
     const markup = dialog()
     expect(markup).toContain('>Delete Backup procedure</h2>')
-    expect(markup).toMatch(/<ul id="[^"]+" class="mt-2 list-disc space-y-1.5 pl-5 text-text-gray"><li>The SOP is permanently deleted with all its versions and files, reviews, comments and history.<\/li><li>This can&#x27;t be undone.<\/li><\/ul>/)
+    // One reason: a single line, ending with "This can't be undone."
+    expect(markup).toMatch(/<p id="[^"]+" class="mt-2 text-text-gray">The SOP is permanently deleted with all its versions and files, reviews, comments and history. This can&#x27;t be undone.<\/p>/)
+    expect(markup).not.toContain('list-disc')
     expect(markup).not.toContain('bg-status-pending-bg')
     expect(markup).toMatch(/<label[^>]*>Justification<span aria-hidden="true" class="ml-0.5 text-status-rejected-fg">\*<\/span><\/label>/)
     const field = markup.match(/<textarea[^>]*>/)![0]
