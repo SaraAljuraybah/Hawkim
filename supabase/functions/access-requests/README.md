@@ -21,6 +21,11 @@ The public **Request Hawkim** form (`/request-hawkim`) and the Hawkim team's **r
 One request per organization and per email (`20261202130000`): a request is refused when any earlier
 request, whatever its status, has the same organization name (`409 organization_taken`) or the same
 contact email (`409 email_taken`). There is no longer a limit of 3 requests per email in 24 hours.
+The organization name is also refused when an organization already uses Hawkim under it, including one created
+without a request (`409 organization_taken`, `20261209130000`): names are compared trimmed, ignoring case, with
+runs of spaces as one. **Accept** checks it again (`organization_name_taken`, before the account is created, and in
+`accept_access_request`) and answers `409 organization_taken`. Apply `20261209130000` before deploying this
+version: it calls `organization_name_taken`.
 An email that already belongs to an account, in any organization and deactivated included, is refused
 too (`409 email_registered`, `20261206130000`), and again on Accept (`409 email_in_use`).
 The organization email must be different from the contact person's email, ignoring case and spaces
