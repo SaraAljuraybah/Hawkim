@@ -25,9 +25,10 @@ export const mySopsEn: MySopsContent = {
   filters: {
     label: 'Search and filter My SOPs',
     searchLabel: 'Search SOPs',
-    searchPlaceholder: 'Search by SOP title',
-    showTitles: 'Show SOP Titles',
-    noTitles: 'No matching SOPs',
+    searchPlaceholder: 'Search by SOP title or code',
+    clearSearch: 'Clear search',
+    // The empty list while a search is typed (with or without other filters).
+    noSearchResults: 'No SOPs match your search.',
     // As on Staff: each order under its heading; the default says "(default)".
     sort: {
       label: 'Sort',

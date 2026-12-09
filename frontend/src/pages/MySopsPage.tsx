@@ -6,7 +6,7 @@ import { AuthoredSopList } from '../components/mySops/AuthoredSopList'
 import { DeleteSopDialog } from '../components/mySops/DeleteSopDialog'
 import { Button } from '../components/ui/Button'
 import { Pagination } from '../components/ui/Pagination'
-import { SearchCombobox } from '../components/ui/SearchCombobox'
+import { SearchField } from '../components/ui/SearchField'
 import { LIST_TOOLBAR } from '../components/ui/toolbar'
 import { SelectField } from '../components/ui/SelectField'
 import { Tabs } from '../components/ui/Tabs'
@@ -17,7 +17,7 @@ import { paginationEn } from '../content/pagination.en'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { devSampleCount, devSampleSops } from '../lib/devSampleSops'
 import { hasPermission } from '../lib/permissions'
-import { authoredSopsFor, clearedMySopsParams, filterMySops, MY_SOP_SORTS, MY_SOPS_URL_DEFAULTS, mySopSortGroup, mySopTitles, readMySopsUrl, sortMySops, type MySopCategory, type MySopRole, type MySopSort } from '../lib/mySops'
+import { authoredSopsFor, clearedMySopsParams, filterMySops, MY_SOP_SORTS, MY_SOPS_URL_DEFAULTS, mySopSortGroup, readMySopsUrl, sortMySops, type MySopCategory, type MySopRole, type MySopSort } from '../lib/mySops'
 import { clampPage, pageAfterRemoval, pageCount, pageSlice, resultsParams, tabSwitch, updateParams } from '../lib/pagination'
 import { useActiveDepartment } from '../state/activeDepartmentContext'
 import { useCurrentUser } from '../state/sessionContext'
@@ -97,11 +97,6 @@ export function MySopsPage() {
   const visibleSops = useMemo(
     () => sortMySops(filterMySops(authoredSops, user.id, { category, query, role }), sort),
     [authoredSops, user.id, category, query, role, sort],
-  )
-  // Only titles in the current tab and role, so every suggestion gives a result.
-  const titleOptions = useMemo(
-    () => mySopTitles(filterMySops(authoredSops, user.id, { category, role })),
-    [authoredSops, user.id, category, role],
   )
   // As on Staff and Admins, a sort other than Newest to Oldest also shows Clear Filters, which resets it.
   const hasFilters = query.length > 0 || role !== 'all' || sort !== 'newest'
@@ -201,16 +196,15 @@ export function MySopsPage() {
       {/* On the page background, like Staff: Search | My Permission | Sort, the same row as on every list page. */}
       <div role="search" aria-label={content.filters.label} className="mt-6">
         <div className={LIST_TOOLBAR}>
-          <SearchCombobox
+          {/* A plain search: the list below filters as the user types (title or SOP code). */}
+          <SearchField
             inputRef={searchRef}
             name="mySopSearch"
             label={content.filters.searchLabel}
             placeholder={content.filters.searchPlaceholder}
             value={query}
             onChange={setQuery}
-            options={titleOptions}
-            noMatchesText={content.filters.noTitles}
-            toggleLabel={content.filters.showTitles}
+            clearLabel={content.filters.clearSearch}
             className="min-w-0"
           />
           <SelectField
@@ -253,7 +247,7 @@ export function MySopsPage() {
             <span aria-hidden="true" className="inline-flex size-12 items-center justify-center rounded-lg bg-beige text-maroon">
               <FileText className="size-6" strokeWidth={1.75} />
             </span>
-            <p className="mt-4 text-text-gray">{hasFilters ? content.filters.empty : content.empty}</p>
+            <p className="mt-4 text-text-gray">{query.trim() ? content.filters.noSearchResults : hasFilters ? content.filters.empty : content.empty}</p>
           </div>
         ) : view === 'grid' ? (
           <AuthoredSopGrid sops={pageSops} content={content} userId={user.id} onDelete={askToDelete} />

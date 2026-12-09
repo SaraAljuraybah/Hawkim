@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FileText, Info, Search } from 'lucide-react'
+import { FileText, Info } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Pagination } from '../components/ui/Pagination'
 import { FilterPopover } from '../components/ui/FilterPopover'
-import { TextField } from '../components/ui/TextField'
+import { SearchField } from '../components/ui/SearchField'
 import { LIST_TOOLBAR } from '../components/ui/toolbar'
 import { SelectField } from '../components/ui/SelectField'
 import type { Department } from '../data/mock/types'
@@ -189,15 +189,15 @@ function SopDirectory({ activeDepartment, admin = false }: { activeDepartment: D
       {/* On the page background, like Staff: Search | Filter | Sort, the same row as on every list page. */}
       <div role="search" aria-label={content.filters.label} className="mt-6">
         <div className={LIST_TOOLBAR}>
-          <TextField
-            ref={searchRef}
+          {/* A plain search: the list below filters as the user types (title or SOP code). */}
+          <SearchField
+            inputRef={searchRef}
             name="sopSearch"
-            type="search"
             label={content.filters.searchLabel}
             placeholder={content.filters.searchPlaceholder}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            endAdornment={<Search aria-hidden="true" className="mr-2 size-4 text-text-gray" />}
+            onChange={setQuery}
+            clearLabel={content.filters.clearSearch}
           />
           {/* The Filter field of every list page; its panel lines up with this row's right edge (from lg). */}
           <FilterPopover className="relative min-w-0 lg:static" label={filtersEn.label} allLabel={filtersEn.all}
@@ -261,7 +261,7 @@ function SopDirectory({ activeDepartment, admin = false }: { activeDepartment: D
               <FileText className="size-6" strokeWidth={1.75} />
             </span>
             <p className="mt-4 text-text-gray">
-              {hasFilters ? content.filters.empty : selectedTab === 'recent' ? content.recentEmpty : admin ? content.adminEmpty : content.empty}
+              {query.trim() ? content.filters.noSearchResults : hasFilters ? content.filters.empty : selectedTab === 'recent' ? content.recentEmpty : admin ? content.adminEmpty : content.empty}
             </p>
           </div>
         ) : view === 'grid' ? (

@@ -2,6 +2,7 @@ import type { MySopsContent } from '../content/types'
 import type { Sop } from '../data/mock/types'
 import type { SopStatus } from '../types/status'
 import { liveCheckRunning } from './compliance'
+import { sopMatchesSearch } from './sopSearch'
 import { parsePage, readChoice, resultsParams } from './pagination'
 import { isAuthorOrCoAuthor } from './workflow'
 
@@ -72,10 +73,10 @@ export function authoredSopsFor(sops: Sop[], userId: string, departmentId: strin
 
 /** Presentation filters never change lifecycle statuses or the input data. */
 export function filterMySops(sops: Sop[], userId: string, filters: MySopFilters): Sop[] {
-  const query = filters.query?.trim().toLocaleLowerCase() ?? ''
   return sops.filter((sop) =>
     categories[filters.category].includes(sop.status) &&
-    (!query || sop.title.toLocaleLowerCase().includes(query)) &&
+    // Title or SOP code, ignoring case and runs of spaces (lib/sopSearch.ts, as on the SOP Directory).
+    sopMatchesSearch(sop, filters.query ?? '') &&
     (!filters.role || filters.role === 'all' || (filters.role === 'main' ? sop.authorId === userId : sop.authorId !== userId)),
   )
 }
