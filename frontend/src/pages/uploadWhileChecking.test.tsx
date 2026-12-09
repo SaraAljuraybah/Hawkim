@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { FileDialog } from '../components/workflow/FileDialog'
-import { VersionHistory } from '../components/workflow/VersionHistory'
 import { Button } from '../components/ui/Button'
-import { FormDialog } from '../components/ui/FormDialog'
 import { Tooltip } from '../components/ui/Tooltip'
 import type { ComplianceCheck, Guideline, Sop, SopVersion, User } from '../data/mock/types'
 import { ComplianceCheckRunningError } from '../lib/compliance'
-import { SopDeleteError } from '../lib/mySops'
 import { SopWorkflowPage } from './SopWorkflowPage'
 
 /*
@@ -38,7 +35,7 @@ vi.mock('react', async (original) => {
     useRef: (initial: unknown) => slot(() => ({ current: initial })).value,
   }
 })
-vi.mock('react-router-dom', async (original) => ({ ...await original<typeof import('react-router-dom')>(), useParams: () => fixture.params }))
+vi.mock('react-router-dom', async (original) => ({ ...await original<typeof import('react-router-dom')>(), useParams: () => fixture.params, useNavigate: () => vi.fn() }))
 vi.mock('../services/files', () => ({ downloadFileAs: vi.fn(), fileUrlOf: vi.fn(async () => '/preview.pdf'), signedFileUrl: vi.fn(), SIGNED_URL_SECONDS: 600 }))
 vi.mock('../hooks/useFileUrl', async (original) => ({ ...await original<typeof import('../hooks/useFileUrl')>(), useFileUrl: () => '/signed/current' }))
 vi.mock('../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))
@@ -122,26 +119,4 @@ describe('Add SOP (a new version) while a compliance check is running', () => {
   })
 })
 
-describe('Delete the version being checked', () => {
-  it('is blocked, with its reason; another version isn’t', () => {
-    fixture.user = person('author'); fixture.sops = [sop([check('running')])]
-    const history = render().find((item) => item.type === VersionHistory)!
-    const reason = history.props.deleteReason as (version: SopVersion) => string | undefined
-    expect(reason(version('2'))).toBe('A compliance check is running on this version. You can delete it when it finishes.')
-    expect(reason(version('1'))).toBeUndefined()
-  })
-
-  it.each([
-    ['the Edge Function’s check-running', new SopDeleteError('check-running', 'compliance_check_running')],
-    ['the browser’s own rule', new ComplianceCheckRunningError()],
-  ])('a refusal (%s) says why, not the general message', async (_, refusal) => {
-    fixture.user = person('author'); fixture.sops = [sop([])]
-    fixture.deleteVersion.mockRejectedValue(refusal)
-    const history = render().find((item) => item.type === VersionHistory)!
-    ;(history.props.onDelete as (version: SopVersion, trigger: HTMLElement) => void)(version('2'), {} as HTMLElement)
-    const dialog = () => render().find((item) => item.type === FormDialog && item.props.open === true && String(item.props.title).includes('v2'))!
-    expect(await (dialog().props.onConfirm as () => Promise<unknown>)()).toBe(false)
-    const alert = elements(dialog().props.children as ReactNode).find((item) => item.props.role === 'alert')
-    expect(textOf(alert?.props.children as ReactNode)).toBe('A compliance check is running on this version. You can delete it when it finishes.')
-  })
-})
+// Deleting the version being checked is allowed and stops the check (20261209120000): see deleteWhileChecking.test.tsx.

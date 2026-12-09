@@ -15,7 +15,7 @@ import * as workflow from '../lib/workflow'
 import { fileTypeOf } from '../lib/prototypeFiles'
 import { forgetSentForApproval, rememberSentForApproval, wasSentForApproval } from './approvalSentStorage'
 import { mergeSops } from './mergeSops'
-import { canDeleteSop, hasRunningCheck, SopDeleteError } from '../lib/mySops'
+import { canDeleteSop, SopDeleteError } from '../lib/mySops'
 import { REVIEW_TEXT_MAX } from '../lib/internalReview'
 import * as complianceApi from '../services/compliance'
 import * as filesApi from '../services/files'
@@ -448,13 +448,16 @@ export function SopsProvider({ children, initialSops = NO_SOPS }: { children: Re
         await (await sopService()).deleteSopVersion(id, version)
         await refresh(id)
       },
-      // The browser's rules first (they also cover approval, which the database doesn't have yet).
+      // The browser's rules first (they also cover approval, which the database doesn't have yet). The main author, or
+      // the co-author who added the SOP's last version (deleting it from the SOP page). A running compliance check
+      // doesn't block it: it is deleted with the SOP (20261209120000).
       deleteSop: async (id, reason) => {
         const sop = current(id)
-        if (!canDeleteSop(sop, userId)) throw new SopDeleteError('not-allowed', 'Only the main author can delete an SOP in New SOPs or In Progress')
+        if (!canDeleteSop(sop, userId) && !workflow.canDeleteLastVersion(sop, userId)) {
+          throw new SopDeleteError('not-allowed', 'Only the main author can delete an SOP in New SOPs or In Progress')
+        }
         const trimmed = reason.trim()
         if (!trimmed || trimmed.length > REVIEW_TEXT_MAX) throw new SopDeleteError('invalid-reason', 'A justification of up to 1000 characters is required to delete an SOP')
-        if (hasRunningCheck(sop)) throw new SopDeleteError('check-running', "This SOP can't be deleted while a compliance check is running. Try again when it finishes.")
         // SOPs given as initialSops exist only in this tab and have no rows or files to delete.
         if (!storedIds.current.has(id)) throw new SopDeleteError('not-found', 'Only SOPs saved in the database can be deleted')
         await (await sopService()).deleteSop(id, trimmed)

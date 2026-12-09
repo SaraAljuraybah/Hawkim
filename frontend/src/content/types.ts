@@ -691,6 +691,11 @@ export interface MySopsContent {
     deleted: string
     /** Why the delete was refused, per refusal code. */
     errors: Record<SopDeleteErrorCode, string>
+    /** A compliance check of the SOP is running: deleting it stops the check. */
+    checkRunningWarning: string
+    /** Deleting the last version from the SOP page: the dialog title ('{version}') and its first warning. */
+    lastVersionTitle: string
+    lastVersionWarning: string
   }
 }
 
@@ -878,17 +883,13 @@ export interface SopWorkflowContent {
     /** Why Preview / Download aren't available: a Word file can't be previewed; the file isn't available (a sample, or no access). */
     unavailable: { demo: string }
     /**
-     * Why Delete isn't available: by the SOP's status (only Draft and Returned allow it),
-     * not the user's version (`{name}` is the main author), a compliance check is running on it, previously submitted,
-     * or the last version left.
+     * Why Delete isn't available: by the SOP's status (only Draft and Returned allow it; the last version follows
+     * deleting the SOP), not the user's version (`{name}` is the main author), or previously submitted.
      */
     deleteBlocked: {
       status: Record<Exclude<SopStatus, 'draft' | 'returned'>, string>
       'not-uploader': string
-      /** The version a compliance check is running on. */
-      'check-running': string
       'submitted-version': string
-      'last-version': string
     }
     upload: string
     /** Why Add SOP (a new version) isn't available, and why one was refused: a compliance check of the SOP is running. */
@@ -991,7 +992,16 @@ export interface SopWorkflowContent {
     /** `{version}` is the number the upload becomes. */
     newVersion: { title: string; description: string; confirm: string }
     /** `{version}` is replaced; `currentNote` (deleting the current version) also has `{previous}`. */
-    deleteVersion: { title: string; description: string; currentNote: string; keep: string; confirm: string }
+    deleteVersion: {
+      title: string
+      description: string
+      currentNote: string
+      keep: string
+      confirm: string
+      /** A compliance check is running on the version: the confirmation says deleting it stops the check. */
+      checkRunning: string
+      checkRunningConfirm: string
+    }
     addCoAuthors: {
       title: string
       description: string

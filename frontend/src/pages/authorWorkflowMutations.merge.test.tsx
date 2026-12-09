@@ -44,7 +44,7 @@ vi.mock('react', async (original) => {
     useRef: (initial: unknown) => slot(() => ({ current: initial })).value,
   }
 })
-vi.mock('react-router-dom', async (original) => ({ ...await original<typeof import('react-router-dom')>(), useParams: () => ({ id: 'author-sop' }) }))
+vi.mock('react-router-dom', async (original) => ({ ...await original<typeof import('react-router-dom')>(), useParams: () => ({ id: 'author-sop' }), useNavigate: () => vi.fn() }))
 vi.mock('../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))
 vi.mock('../state/sessionContext', () => ({ useCurrentUser: () => fixture.users[0] }))
 vi.mock('../state/usersContext', () => ({ useUsers: () => ({ users: fixture.users, nameOf: (id?: string) => fixture.users.find((user) => user.id === id)?.name ?? '' }) }))

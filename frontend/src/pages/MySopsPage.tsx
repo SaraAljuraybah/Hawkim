@@ -17,7 +17,7 @@ import { paginationEn } from '../content/pagination.en'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { devSampleCount, devSampleSops } from '../lib/devSampleSops'
 import { hasPermission } from '../lib/permissions'
-import { authoredSopsFor, clearedMySopsParams, filterMySops, MY_SOP_SORTS, MY_SOPS_URL_DEFAULTS, mySopSortGroup, readMySopsUrl, sortMySops, type MySopCategory, type MySopRole, type MySopSort } from '../lib/mySops'
+import { authoredSopsFor, clearedMySopsParams, filterMySops, hasRunningCheck, MY_SOP_SORTS, MY_SOPS_URL_DEFAULTS, mySopSortGroup, readMySopsUrl, sortMySops, type MySopCategory, type MySopRole, type MySopSort } from '../lib/mySops'
 import { clampPage, pageAfterRemoval, pageCount, pageSlice, resultsParams, tabSwitch, updateParams } from '../lib/pagination'
 import { useActiveDepartment } from '../state/activeDepartmentContext'
 import { useCurrentUser } from '../state/sessionContext'
@@ -36,9 +36,10 @@ function readStoredView(): ViewMode {
   }
 }
 
-/** Navigation state set by Upload SOP after a successful upload. */
+/** Navigation state set by Upload SOP after a successful upload, and by the SOP page after deleting its last version (the SOP's title). */
 export interface MySopsLocationState {
   uploaded?: boolean
+  deletedTitle?: string
 }
 
 /** My SOPs ("/my-sops", Author permission): SOPs the user authored or co-authors in the home department. */
@@ -65,16 +66,19 @@ export function MySopsPage() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // After an upload: announce the success message, then clear it from history
-  // so a reload doesn't show it again. The live region is already on the page,
+  // After an upload, or after the SOP page deleted an SOP (its last version): announce the success message, then
+  // clear it from history so a reload doesn't show it again. The live region is already on the page,
   // and the text is set a moment later so screen readers reliably announce it.
-  const uploaded = (location.state as MySopsLocationState | null)?.uploaded === true
+  const arrival = location.state as MySopsLocationState | null
+  const uploaded = arrival?.uploaded === true
+  const deletedTitle = arrival?.deletedTitle
   useEffect(() => {
-    if (!uploaded) return
+    const message = uploaded ? content.uploadedMessage : deletedTitle ? content.deleteSop.deleted.replace('{title}', deletedTitle) : ''
+    if (!message) return
     // No cleanup: clearing the history state below re-runs this effect, which must not cancel the message.
-    window.setTimeout(() => setStatusMessage(content.uploadedMessage), 100)
+    window.setTimeout(() => setStatusMessage(message), 100)
     navigate(location.pathname, { replace: true, state: null })
-  }, [uploaded, content.uploadedMessage, location.pathname, navigate])
+  }, [uploaded, deletedTitle, content.uploadedMessage, content.deleteSop.deleted, location.pathname, navigate])
 
   useEffect(() => {
     try {
@@ -263,7 +267,8 @@ export function MySopsPage() {
       <Pagination page={page} count={pages} total={visibleSops.length} onChange={goToPage} content={paginationEn} className="mt-8" />
 
       {deleting && (
-        <DeleteSopDialog title={deleting.title} content={content.deleteSop} inReview={deleting.status === 'in-review'} onConfirm={confirmDelete} onClose={closeDelete} />
+        <DeleteSopDialog title={deleting.title} content={content.deleteSop} inReview={deleting.status === 'in-review'} checkRunning={hasRunningCheck(deleting)}
+          onConfirm={confirmDelete} onClose={closeDelete} />
       )}
     </>
   )

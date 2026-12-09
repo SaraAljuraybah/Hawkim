@@ -548,21 +548,38 @@ describe('deleting an SOP (main author, New SOPs and In Progress)', () => {
     expect(render().sops.map((sop) => sop.id)).toEqual(['doomed'])
   })
 
-  it('refuses co-authors, completed SOPs, an empty or too long justification and a running check before calling the database', async () => {
+  it('refuses co-authors, completed SOPs and an empty or too long justification before calling the database', async () => {
     const coAuthored = { ...draft('co', 'other'), coAuthorIds: ['author'] }
     const published: Sop = { ...draft('published', 'author'), status: 'published' }
     const approved: Sop = { ...draft('approved', 'author'), status: 'approved' }
-    const checking: Sop = { ...draft('checking', 'author'), complianceChecks: [{ id: 'running', sopId: 'checking', version: '1', status: 'running', engine: 'sample', startedAt: '2026-10-29T08:58:00Z', guideline: { name: 'GVP', version: '4.0' }, findings: [] }] }
-    stored(coAuthored, published, approved, checking, draft('draft', 'author'))
+    stored(coAuthored, published, approved, draft('draft', 'author'))
     const store = await signIn(fixture.people[0])
     await expect(store.deleteSop('co', 'Reason')).rejects.toMatchObject({ code: 'not-allowed' })
     await expect(store.deleteSop('published', 'Reason')).rejects.toMatchObject({ code: 'not-allowed' })
     await expect(store.deleteSop('approved', 'Reason')).rejects.toMatchObject({ code: 'not-allowed' })
     await expect(store.deleteSop('draft', '   ')).rejects.toMatchObject({ code: 'invalid-reason' })
     await expect(store.deleteSop('draft', 'x'.repeat(1001))).rejects.toMatchObject({ code: 'invalid-reason' })
-    await expect(store.deleteSop('checking', 'Reason')).rejects.toMatchObject({ code: 'check-running' })
     expect(backend.calls).not.toContain('deleteSop')
-    expect(render().sops).toHaveLength(5)
+    expect(render().sops).toHaveLength(4)
+  })
+
+  it('a running compliance check doesn’t block it: the check is deleted with the SOP (20261209120000)', async () => {
+    const checking: Sop = { ...draft('checking', 'author'), complianceChecks: [{ id: 'running', sopId: 'checking', version: '1', status: 'running', engine: 'sample', startedAt: new Date().toISOString(), guideline: { name: 'GVP', version: '4.0' }, findings: [] }] }
+    stored(checking)
+    const store = await signIn(fixture.people[0])
+    await store.deleteSop('checking', 'Reason')
+    expect(backend.calls).toContain('deleteSop')
+    expect(render().sops).toHaveLength(0)
+  })
+
+  it('the co-author who added the only version may delete the SOP (its last version, from the SOP page)', async () => {
+    const versions = (uploadedById: string) => [{ ...draft('x', 'other').versions[0], uploadedById }]
+    stored({ ...draft('theirs', 'other'), coAuthorIds: ['author'], versions: versions('author') },
+      { ...draft('notTheirs', 'other'), coAuthorIds: ['author'], versions: versions('other') })
+    const store = await signIn(fixture.people[0])
+    await expect(store.deleteSop('notTheirs', 'Reason')).rejects.toMatchObject({ code: 'not-allowed' })
+    await store.deleteSop('theirs', 'Reason')
+    expect(render().sops.map((sop) => sop.id)).toEqual(['notTheirs'])
   })
 
   it('refuses the sample SOPs, which have no rows or files', async () => {

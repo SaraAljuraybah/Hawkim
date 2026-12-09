@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, CircleCheck, MessageSquareReply, ShieldCheck, Upload, UserPlus } from 'lucide-react'
+import { DeleteSopDialog } from '../components/mySops/DeleteSopDialog'
 import { Button } from '../components/ui/Button'
 import { FormDialog } from '../components/ui/FormDialog'
 import { Tooltip } from '../components/ui/Tooltip'
@@ -27,11 +28,11 @@ import { complianceEn } from '../content/compliance.en'
 import { approvalEn } from '../content/approval.en'
 import { internalReviewEn } from '../content/internalReview.en'
 import { loadingEn } from '../content/loading.en'
+import { mySopsEn } from '../content/mySops.en'
 import { sopWorkflowEn } from '../content/workflow.en'
 import type { SopVersion } from '../data/mock/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { canReplaceSampleResult, checkRequired, checkStartFailure, ComplianceCheckRunningError, currentCheck, hasCurrentCheck, isCheckRunning, liveCheckRunning } from '../lib/compliance'
-import { SopDeleteError } from '../lib/mySops'
 import { approvalButtonBlocker } from '../lib/approval'
 import { guidelineGate, type GuidelineUnavailableState } from '../lib/guidelineGate'
 import { hasResponseOutsideReviewers } from '../lib/reviewRequestRows'
@@ -47,6 +48,7 @@ import {
   checkBlocker,
   deleteVersionBlocker,
   isAuthorOrCoAuthor,
+  isLastVersion,
   nextVersion,
   responseRecipients,
 } from '../lib/workflow'
@@ -58,6 +60,7 @@ import { useCurrentUser } from '../state/sessionContext'
 import { wasSentForApproval } from '../state/approvalSentStorage'
 import { useSops } from '../state/sopsContext'
 import { useUsers } from '../state/usersContext'
+import type { MySopsLocationState } from './MySopsPage'
 import { NotFoundPage } from './NotFoundPage'
 
 type DialogName = 'submit' | 'addReviewers' | 'approval' | 'newVersion' | 'resubmit' | 'addCoAuthors' | 'response'
@@ -97,6 +100,7 @@ function Section({ id, title, children, className = '', actions }: SectionProps)
 export function SopWorkflowPage() {
   const content = sopWorkflowEn
   const { id } = useParams()
+  const navigate = useNavigate()
   const store = useSops()
   const user = useCurrentUser()
   const { nameOf } = useUsers()
@@ -220,7 +224,7 @@ export function SopWorkflowPage() {
   const checkCompleted = hasCurrentCheck(sop, guidelines.current?.version) && !canReplaceSampleResult(sop)
   const checkUnavailableReason = checkBlockedReason || (checkCompleted ? content.history.checkCompleted : undefined)
 
-  // Delete version: Draft or Returned, main author (any version) or its uploader, at least one version left.
+  // Delete version: Draft or Returned, main author (any version) or its uploader; the last version deletes the SOP.
   const { deleteBlocked } = content.history
   const historySop = sop
   function deleteReason(version: SopVersion): string | undefined {
@@ -230,6 +234,9 @@ export function SopWorkflowPage() {
     if (blocker === 'status') return deleteBlocked.status[historySop.status as keyof typeof deleteBlocked.status]
     return deleteBlocked[blocker].replace('{name}', authorName)
   }
+  // The last version deletes the whole SOP (DeleteSopDialog); a check running on the version is stopped by the delete.
+  const deletingLast = !!deleting && isLastVersion(sop, deleting.version)
+  const deletingChecked = !!deleting && liveCheckRunning(sop, deleting.version)
   // When the current version is deleted, the newest remaining one becomes current.
   const previousVersion = deleting
     ? activeVersions(sop)
@@ -608,26 +615,48 @@ export function SopWorkflowPage() {
       >
         {actionError && <p role="alert" className="text-sm text-status-rejected-fg">{actionError}</p>}
       </FormDialog>
+      {deleting && deletingLast && (
+        // The last version is deleted with the SOP, as from My SOPs: the same dialog, justification and rules.
+        <DeleteSopDialog
+          title={sop.title}
+          content={mySopsEn.deleteSop}
+          lastVersion={deleting.version}
+          inReview={sop.status === 'in-review'}
+          checkRunning={liveCheckRunning(sop)}
+          onConfirm={async (reason) => {
+            await store.deleteSop(sop.id, reason)
+            const state: MySopsLocationState = { deletedTitle: sop.title }
+            navigate(content.back.href, { state })
+          }}
+          onClose={closeOverlay}
+        />
+      )}
       <FormDialog
-        open={deleting !== null}
+        open={deleting !== null && !deletingLast}
         title={dialogs.deleteVersion.title.replace('{version}', deleting?.version ?? '')}
-        description={[
-          dialogs.deleteVersion.description.replaceAll('{version}', deleting?.version ?? ''),
-          ...(deleting?.version === sop.version && previousVersion
-            ? [dialogs.deleteVersion.currentNote.replace('{previous}', previousVersion.version)]
-            : []),
-        ].join(' ')}
+        description={
+          <>
+            {[
+              dialogs.deleteVersion.description.replaceAll('{version}', deleting?.version ?? ''),
+              ...(deleting?.version === sop.version && previousVersion
+                ? [dialogs.deleteVersion.currentNote.replace('{previous}', previousVersion.version)]
+                : []),
+            ].join(' ')}
+            {/* A check running on this version is stopped by the delete: part of the description, so it is read with the dialog. */}
+            {deletingChecked && (
+              <span className="mt-3 block rounded-lg bg-status-pending-bg px-4 py-3 text-sm text-status-pending-fg">{dialogs.deleteVersion.checkRunning}</span>
+            )}
+          </>
+        }
         cancelLabel={dialogs.deleteVersion.keep}
-        confirmLabel={dialogs.deleteVersion.confirm}
+        confirmLabel={deletingChecked ? dialogs.deleteVersion.checkRunningConfirm : dialogs.deleteVersion.confirm}
         onClose={closeOverlay}
         onConfirm={async () => {
           if (!deleting) return
           const version = deleting.version
           try { await store.deleteVersion(sop.id, version) }
-          catch (error) {
-            // A compliance check started on this version meanwhile: say so, not the general message.
-            const checkRunning = error instanceof ComplianceCheckRunningError || (error instanceof SopDeleteError && error.code === 'check-running')
-            setActionError(checkRunning ? deleteBlocked['check-running'] : content.messages.deleteFailed.replace('{version}', version))
+          catch {
+            setActionError(content.messages.deleteFailed.replace('{version}', version))
             return false
           }
           closeOverlay()

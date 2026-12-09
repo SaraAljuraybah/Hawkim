@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ComplianceCheck, Guideline, Sop } from '../data/mock/types'
 import { ComplianceCheckRunningError, isComplianceCheckRunning, liveCheckRunning } from './compliance'
 import { hasRunningCheck } from './mySops'
-import { deleteVersion, deleteVersionBlocker, uploadVersion } from './workflow'
+import { uploadVersion } from './workflow'
 
 /*
  * No new SOP version while a compliance check is running (20261208150000_no_new_version_while_checking.sql):
@@ -40,15 +40,6 @@ describe('the database (20261208150000)', () => {
     expect(lock < permission && permission < state && state < running && running < refusal && refusal < insert).toBe(true)
   })
 
-  it('delete_sop_version: refuses to delete the version being checked (55006: the Edge Function answers check-running)', () => {
-    const { file, body } = latestDefinition('delete_sop_version')
-    expect(file).toContain(MIGRATION)
-    const running = body.indexOf('public.sop_check_running(p_sop_id, p_version)')
-    expect(running).toBeGreaterThan(body.indexOf("using errcode = 'insufficient_privilege'"))
-    expect(running).toBeLessThan(body.indexOf('update public.sop_versions set deleted_at'))
-    expect(body).toContain("raise exception 'compliance_check_running' using errcode = '55006'")
-  })
-
   it('a lost or stuck check is closed as failed first, with the existing rules; neither helper can be called by a client', () => {
     const sql = plain(migrations[Object.keys(migrations).find((file) => file.endsWith(MIGRATION))!])
     const close = latestDefinition('close_stale_compliance_checks').body
@@ -60,6 +51,8 @@ describe('the database (20261208150000)', () => {
     expect(sql).toContain('revoke all on function public.sop_check_running(uuid, integer) from public, anon, authenticated;')
     expect(sql).not.toMatch(/grant [^;]*(close_stale_compliance_checks|sop_check_running)/i)
   })
+
+  // delete_sop_version no longer refuses the version being checked (20261209120000): see deleteWhileChecking.test.ts.
 
   it('the Edge Function already answers 55006 with check-running (no redeploy)', async () => {
     const fn = (import.meta.glob('../../../supabase/functions/delete-sop/index.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)
@@ -108,18 +101,6 @@ describe('the browser’s rules', () => {
       for (const done of [check({ status: 'completed' }), check({ status: 'failed' }), check({ engine: 'sample', startedAt: minutesAgo(6) }), check({ startedAt: minutesAgo(31) })]) {
         expect(uploadVersion(sop([done]), 'author', file).version).toBe('3')
       }
-    } finally { Date.now = real }
-  })
-
-  it('Delete: only the version being checked is blocked while the check runs', () => {
-    const real = Date.now
-    Date.now = () => NOW
-    try {
-      const checking = sop([check({ version: '2' })])
-      expect(deleteVersionBlocker(checking, 'author', '2')).toBe('check-running')
-      expect(deleteVersionBlocker(checking, 'author', '1')).toBeUndefined()
-      expect(() => deleteVersion(checking, 'author', '2')).toThrow(ComplianceCheckRunningError)
-      expect(deleteVersionBlocker(sop([check({ version: '2', status: 'completed' })]), 'author', '2')).toBeUndefined()
     } finally { Date.now = real }
   })
 

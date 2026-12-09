@@ -138,9 +138,7 @@ export const sopWorkflowEn: SopWorkflowContent = {
         published: "Versions can't be deleted once the SOP is published",
       },
       'not-uploader': 'Restricted to {name} (main author) or the person who added this version',
-      'check-running': 'A compliance check is running on this version. You can delete it when it finishes.',
       'submitted-version': 'Versions previously submitted or resubmitted for review cannot be deleted',
-      'last-version': 'At least one version must remain',
     },
     upload: 'Add SOP',
     uploadCheckRunning: 'A compliance check is running. You can upload a new version when it finishes.',
@@ -279,6 +277,8 @@ export const sopWorkflowEn: SopWorkflowContent = {
       currentNote: 'v{previous} becomes the current version.',
       keep: 'Cancel',
       confirm: 'Delete Version',
+      checkRunning: 'A compliance check is running on this version. Deleting it will stop the check. Delete this version?',
+      checkRunningConfirm: 'Delete',
     },
     addCoAuthors: {
       title: 'Add Co-authors',

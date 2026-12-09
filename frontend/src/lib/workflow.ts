@@ -426,7 +426,26 @@ function isAuthorOrUploader(sop: Sop, userId: string, version: SopVersion | unde
 }
 
 /** Why a version can't be deleted now (undefined: it can). */
-export type DeleteVersionBlocker = 'status' | 'not-uploader' | 'check-running' | 'submitted-version' | 'last-version'
+export type DeleteVersionBlocker = 'status' | 'not-uploader' | 'submitted-version'
+
+/** The statuses delete_sop allows (20261202120000): never once the SOP is approved or published. */
+export const SOP_DELETE_STATUSES: readonly SopStatus[] = ['draft', 'in-review', 'returned', 'in-approval']
+
+/** The only version the SOP has left: deleting it deletes the whole SOP (delete_sop, with a justification). */
+export function isLastVersion(sop: Sop, version: string): boolean {
+  const versions = activeVersions(sop)
+  return versions.length === 1 && versions[0].version === version
+}
+
+/**
+ * Whether the user may delete the SOP by deleting its last version (delete_sop, 20261209120000): in the statuses
+ * delete_sop allows, the main author, or a co-author who added that version.
+ */
+export function canDeleteLastVersion(sop: Sop, actorId: string): boolean {
+  const versions = activeVersions(sop)
+  if (versions.length !== 1 || !SOP_DELETE_STATUSES.includes(sop.status)) return false
+  return isAuthor(sop, actorId) || (isCoAuthor(sop, actorId) && uploaderOf(sop, versions[0]) === actorId)
+}
 
 /** A reviewer took part in the request: they accepted it, completed it or returned it (even if removed afterwards). */
 const ENGAGED: readonly InternalReviewDecision[] = ['accepted', 'completed', 'returned']
@@ -452,19 +471,24 @@ export function isReviewProtectedVersion(sop: Sop, version: string): boolean {
 
 /**
  * Delete a version: only while Draft or Returned (for everyone); by the main author
- * (any eligible version) or the person who uploaded it; at least one version must remain.
+ * (any eligible version) or the person who uploaded it. The last version deletes the SOP (canDeleteLastVersion).
  * A version whose review is active or really took place is permanently protected (isReviewProtectedVersion).
- * Not the version a compliance check is running on (delete_sop_version, 20261208150000).
+ * A compliance check running on the version doesn't block it: deleting the version stops the check
+ * (delete_sop_version, 20261209120000).
  */
 export function deleteVersionBlocker(sop: Sop, actorId: string, version: string): DeleteVersionBlocker | undefined {
+  // The last version is deleted with the SOP: delete_sop's statuses and people (a running check doesn't block it, and
+  // an in-review SOP's reviews are withdrawn).
+  if (isLastVersion(sop, version)) {
+    if (!SOP_DELETE_STATUSES.includes(sop.status)) return 'status'
+    return canDeleteLastVersion(sop, actorId) ? undefined : 'not-uploader'
+  }
   // Internal review: a version never sent to any reviewer can be deleted In Review too (sent ones stay protected below).
   const internalReview = sop.status === 'in-review' && !!sop.internalReviewRounds?.length && !sop.reviewFlow
   if (sop.status !== 'draft' && sop.status !== 'returned' && !internalReview) return 'status'
   const target = activeVersions(sop).find((item) => item.version === version)
   if (!isAuthorOrUploader(sop, actorId, target)) return 'not-uploader'
-  if (liveCheckRunning(sop, version)) return 'check-running'
   if (isReviewProtectedVersion(sop, version)) return 'submitted-version'
-  if (activeVersions(sop).length <= 1) return 'last-version'
   return undefined
 }
 
@@ -697,9 +721,9 @@ export function deleteVersion(sop: Sop, actorId: string, version: string): Sop {
   const blocker = deleteVersionBlocker(sop, actorId, version)
   assert(blocker !== 'status', `Can't delete a version of an SOP that is ${sop.status}`)
   assert(blocker !== 'not-uploader', 'Only the main author or the person who added this version can delete it')
-  if (blocker === 'check-running') throw new ComplianceCheckRunningError()
   assert(blocker !== 'submitted-version', 'Versions previously submitted or resubmitted for review cannot be deleted')
-  assert(blocker !== 'last-version', 'At least one version must remain')
+  // The last version is deleted with the SOP (deleteSop, with a justification), not on its own.
+  assert(!isLastVersion(sop, version), 'At least one version must remain')
   const deletedAt = new Date().toISOString()
   const versions = sop.versions.map((item) => (item === target ? { ...item, deletedAt, deletedById: actorId } : item))
   let updated: Sop = { ...sop, versions, lastUpdated: todayIsoDate() }

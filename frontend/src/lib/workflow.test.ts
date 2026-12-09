@@ -22,6 +22,8 @@ import {
   daysFromToday,
   deleteVersion,
   deleteVersionBlocker,
+  canDeleteLastVersion,
+  isLastVersion,
   isReviewProtectedVersion,
   dueAtOfDate,
   dueDateRange,
@@ -456,7 +458,9 @@ describe('deleting a version', () => {
     expect(deleteVersionBlocker(newer, REEM, '2')).toBe('not-uploader')
     const deleted = deleteVersion(newer, SARA, '2')
     expect(activeVersions(deleted).map((version) => version.version)).toEqual(['1'])
-    expect(deleteVersionBlocker(deleted, SARA, '1')).toBe('submitted-version')
+    // Now the last version: it deletes the SOP (delete_sop), which a past submission doesn't block.
+    expect(deleteVersionBlocker(deleted, SARA, '1')).toBeUndefined()
+    expect(deleteVersionBlocker(deleted, REEM, '1')).toBe('not-uploader')
     expect(deleted.timeline.slice(0, -1)).toEqual(newer.timeline)
     expect(deleted.timeline.at(-1)).toMatchObject({ type: 'version-deleted', version: '2', actorId: SARA })
     expect(nextVersion(deleted)).toBe('3')
@@ -486,14 +490,30 @@ describe('deleting a version', () => {
     }
   })
 
-  it('keeps at least one version', () => {
-    expect(deleteVersionBlocker(draft(), SARA, '1')).toBe('last-version')
+  it('the last version deletes the SOP: delete_sop’s statuses, the main author or the co-author who added it (20261209120000)', () => {
+    // Never deleted on its own.
     expect(() => deleteVersion(draft(), SARA, '1')).toThrow(/one version/)
-    const one = deleteVersion(twoVersions(), SARA, '1')
-    expect(deleteVersionBlocker(one, SARA, '2')).toBe('last-version')
-    // Also for a co-author's own last version.
+    expect(isLastVersion(draft(), '1')).toBe(true)
+    expect(isLastVersion(twoVersions(), '1')).toBe(false)
+    // The main author.
+    expect(deleteVersionBlocker(draft(), SARA, '1')).toBeUndefined()
+    expect(canDeleteLastVersion(draft(), SARA)).toBe(true)
+    // A co-author only if they added it.
+    expect(deleteVersionBlocker(draft(), REEM, '1')).toBe('not-uploader')
+    expect(canDeleteLastVersion(draft(), REEM)).toBe(false)
     const reemOnly = deleteVersion(withReemVersion(), SARA, '1')
-    expect(deleteVersionBlocker(reemOnly, REEM, '2')).toBe('last-version')
+    expect(deleteVersionBlocker(reemOnly, REEM, '2')).toBeUndefined()
+    expect(canDeleteLastVersion(reemOnly, REEM)).toBe(true)
+    expect(canDeleteLastVersion(reemOnly, NOURA)).toBe(false)
+    // In Review and In Approval too (as from My SOPs), even though the version was submitted; never approved or published.
+    expect(deleteVersionBlocker(inReview(), SARA, '1')).toBeUndefined()
+    expect(deleteVersionBlocker(inApproval(), SARA, '1')).toBeUndefined()
+    for (const status of ['approved', 'published'] as const) {
+      expect(deleteVersionBlocker(draft({ status }), SARA, '1')).toBe('status')
+      expect(canDeleteLastVersion(draft({ status }), SARA)).toBe(false)
+    }
+    // With two versions, neither is the last.
+    expect(canDeleteLastVersion(twoVersions(), SARA)).toBe(false)
   })
 
   it('makes the previous version current when the latest is deleted', () => {

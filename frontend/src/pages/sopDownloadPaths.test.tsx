@@ -39,7 +39,7 @@ vi.mock('react', async (original) => {
     useRef: (initial: unknown) => slot(() => ({ current: initial })).value,
   }
 })
-vi.mock('react-router-dom', async (original) => ({ ...await original<typeof import('react-router-dom')>(), useParams: () => fixture.params }))
+vi.mock('react-router-dom', async (original) => ({ ...await original<typeof import('react-router-dom')>(), useParams: () => fixture.params, useNavigate: () => vi.fn() }))
 vi.mock('../services/files', () => ({ downloadFileAs: fixture.downloadFileAs, fileUrlOf: fixture.fileUrlOf, signedFileUrl: vi.fn(), SIGNED_URL_SECONDS: 600 }))
 vi.mock('../hooks/useFileUrl', async (original) => ({ ...await original<typeof import('../hooks/useFileUrl')>(), useFileUrl: () => '/signed/current' }))
 vi.mock('../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))

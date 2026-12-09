@@ -61,6 +61,9 @@ export const mySopsEn: MySopsContent = {
       'invalid-reason': 'Enter a justification of up to 1,000 characters.',
       failed: "The SOP couldn't be deleted. Please try again.",
     },
+    checkRunningWarning: 'A compliance check is running on this SOP. Deleting it will stop the check.',
+    lastVersionTitle: 'Delete v{version}?',
+    lastVersionWarning: 'This is the last version. Deleting it will delete the whole SOP.',
   },
 }
 
