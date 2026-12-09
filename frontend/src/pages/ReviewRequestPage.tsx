@@ -67,6 +67,7 @@ export function ReviewRequestPage() {
     }
     const messages: Partial<Record<DecideFailure, string>> = {
       'email-in-use': content.errors.emailInUse,
+      'organization-taken': content.errors.organizationTaken,
       'account-failed': content.errors.accountFailed,
       'not-connected': content.errors.notConnected,
     }

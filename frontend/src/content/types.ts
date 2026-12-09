@@ -2210,7 +2210,7 @@ export interface ReviewRequestContent {
   /** After the team's decision. `{email}` is the requester's address. */
   accepted: { title: string; text: string; emailFailed: string }
   rejected: { title: string; text: string }
-  errors: { emailInUse: string; accountFailed: string; notConnected: string; failed: string }
+  errors: { emailInUse: string; organizationTaken: string; accountFailed: string; notConnected: string; failed: string }
 }
 
 /** The page controls under a long list. `{page}` is the page number. */

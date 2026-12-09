@@ -103,6 +103,7 @@ export const reviewRequestEn: ReviewRequestContent = {
   rejected: { title: 'Request rejected', text: 'The request was rejected and {email} was told by email.' },
   errors: {
     emailInUse: 'This email address already has a Hawkim account.',
+    organizationTaken: 'An organization with this name already uses Hawkim.',
     accountFailed: 'The account could not be created. Please try again.',
     notConnected: "Couldn't reach Hawkim. Check your internet connection and try again.",
     failed: 'That didn’t work. Please try again.',
