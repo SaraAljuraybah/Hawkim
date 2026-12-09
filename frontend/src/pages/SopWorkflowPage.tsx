@@ -635,7 +635,8 @@ export function SopWorkflowPage() {
         open={deleting !== null && !deletingLast}
         title={dialogs.deleteVersion.title.replace('{version}', deleting?.version ?? '')}
         wrapTitle
-        // One bullet per reason: a check running on this version (stopped by the delete) first, then what is removed.
+        // One bullet per reason: a check running on this version (stopped by the delete) first, then what is removed,
+        // and that it can't be undone.
         descriptionItems={[
           ...(deletingChecked ? [dialogs.deleteVersion.checkRunning] : []),
           [
@@ -644,9 +645,10 @@ export function SopWorkflowPage() {
               ? [dialogs.deleteVersion.currentNote.replace('{previous}', previousVersion.version)]
               : []),
           ].join(' '),
+          dialogs.deleteVersion.permanent,
         ]}
         cancelLabel={dialogs.deleteVersion.keep}
-        confirmLabel={deletingChecked ? dialogs.deleteVersion.checkRunningConfirm : dialogs.deleteVersion.confirm}
+        confirmLabel={dialogs.deleteVersion.confirm}
         // The same red Delete as the SOP delete dialogs.
         confirmVariant="danger"
         onClose={closeOverlay}

@@ -276,9 +276,9 @@ export const sopWorkflowEn: SopWorkflowContent = {
       description: 'v{version} will be removed from the SOP history, and its compliance reports will no longer be listed.',
       currentNote: 'v{previous} becomes the current version.',
       keep: 'Cancel',
-      confirm: 'Delete Version',
+      confirm: 'Delete',
       checkRunning: 'A compliance check is running on this version. Deleting it will stop the check.',
-      checkRunningConfirm: 'Delete',
+      permanent: "This can't be undone.",
     },
     addCoAuthors: {
       title: 'Add Co-authors',

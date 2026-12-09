@@ -1007,7 +1007,8 @@ export interface SopWorkflowContent {
       confirm: string
       /** A compliance check is running on the version: the first bullet says deleting it stops the check. */
       checkRunning: string
-      checkRunningConfirm: string
+      /** The last bullet. */
+      permanent: string
     }
     addCoAuthors: {
       title: string

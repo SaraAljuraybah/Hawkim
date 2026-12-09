@@ -111,7 +111,7 @@ describe('A. Deleting the version a compliance check is running on', () => {
     askToDelete('2')
     const dialog = versionDialog()
     expect(dialog.props.open).toBe(true)
-    expect(dialog.props.descriptionItems).toEqual([CHECK_VERSION, REMOVED_V2])
+    expect(dialog.props.descriptionItems).toEqual([CHECK_VERSION, REMOVED_V2, PERMANENT])
     expect(dialog.props.description).toBeUndefined()
     expect(dialog.props).toMatchObject({ confirmLabel: 'Delete', cancelLabel: 'Cancel', confirmVariant: 'danger', wrapTitle: true })
     expect(sopDialog()).toBeUndefined()
@@ -123,14 +123,14 @@ describe('A. Deleting the version a compliance check is running on', () => {
     expect(textOf(alert?.props.children as ReactNode)).toBe('v2 could not be deleted.')
   })
 
-  it('another version, or none being checked: a single line, and the same red Delete', () => {
+  it('another version, or none being checked: what is removed and that it can’t be undone, and the same red Delete', () => {
     fixture.sops = [sop([version('1'), version('2')], [check('2')])]
     askToDelete('1')
-    expect(versionDialog().props.descriptionItems).toEqual(['v1 will be removed from the SOP history, and its compliance reports will no longer be listed.'])
-    expect(versionDialog().props).toMatchObject({ confirmLabel: 'Delete Version', confirmVariant: 'danger' })
+    expect(versionDialog().props.descriptionItems).toEqual(['v1 will be removed from the SOP history, and its compliance reports will no longer be listed.', PERMANENT])
+    expect(versionDialog().props).toMatchObject({ confirmLabel: 'Delete', confirmVariant: 'danger' })
     fixture.slots = []; fixture.sops = [sop([version('1'), version('2')])]
     askToDelete('2')
-    expect(versionDialog().props.descriptionItems).toEqual([REMOVED_V2])
+    expect(versionDialog().props.descriptionItems).toEqual([REMOVED_V2, PERMANENT])
   })
 })
 
