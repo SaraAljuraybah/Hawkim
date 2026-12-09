@@ -12,6 +12,11 @@ withdraws its pending and accepted review requests: each is kept in `withdrawn_r
 justification, and the reviewer sees it in the notifications bell (`my_closed_review_requests`). The
 function itself didn't change for this.
 
+Since `20261209120000_delete_while_checking.sql`, a running compliance check no longer blocks either
+action: deleting a version stops (marks failed) the check running on it, and deleting an SOP deletes its
+checks with it. The co-author who added an SOP's only version may also delete the SOP (the website's
+"delete the last version"). The function itself didn't change for this either (no redeploy).
+
 The database functions check every rule and can only be called by `service_role`, so the browser
 can't change rows without the files going too. If removing a file fails after the rows changed,
 the function logs it and still reports success (nobody can open a file without its version).
