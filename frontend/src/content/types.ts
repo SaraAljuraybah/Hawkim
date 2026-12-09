@@ -656,10 +656,8 @@ export interface MySopsContent {
     label: string
     searchLabel: string
     searchPlaceholder: string
-    /** Accessible name of the button that opens the list of SOP titles. */
-    showTitles: string
-    /** Shown in that list when no title matches the search. */
-    noTitles: string
+    /** The empty list when only a search is typed. */
+    noSearchResults: string
     /** The Sort field: each order's label, listed under its group's heading. */
     sort: {
       label: string

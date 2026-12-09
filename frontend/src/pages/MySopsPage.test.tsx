@@ -23,6 +23,10 @@ function sop(id: string, authorId: string, coAuthorIds: string[] = [], departmen
 function renderPage() {
   return renderToStaticMarkup(<MemoryRouter><MySopsPage /></MemoryRouter>)
 }
+/** My SOPs at a URL with its search and filters (?q=, &role=). */
+function page(search: string) {
+  return renderToStaticMarkup(<MemoryRouter initialEntries={[`/my-sops${search}`]}><MySopsPage /></MemoryRouter>)
+}
 beforeEach(() => {
   fixture.user.permissions = ['author']
   fixture.sops = [sop('Owned', 'me'), sop('Coauthored', 'other', ['me']), sop('Foreign', 'me', [], 'foreign'), sop('Unowned', 'other')]
@@ -51,12 +55,30 @@ describe('My SOPs presentation and permissions', () => {
     expect(html).toContain('aria-labelledby="my-sops-tab-new"')
   })
 
-  it('searches with a combobox of the titles in the current tab only', () => {
-    fixture.sops = [...fixture.sops, { ...sop('Reviewing', 'me'), status: 'in-review' }]
-    const html = renderPage()
-    const options = [...html.matchAll(/role="option"[^>]*>([^<]*)</g)].map((match) => match[1])
-    expect(html.match(/<input[^>]*name="mySopSearch"[^>]*>/)![0]).toContain('role="combobox"')
-    expect(options).toEqual(['Coauthored procedure', 'Owned procedure'])
+  it('searches with the plain search field of the Release 1 list pages, not a dropdown', () => {
+    const input = renderPage().match(/<input[^>]*name="mySopSearch"[^>]*>/)![0]
+    expect(input).toContain('type="search"')
+    expect(input).toContain('placeholder="Search by SOP title"')
+    expect(input).not.toContain('role="combobox"')
+    expect(renderPage()).not.toContain('role="listbox"')
+  })
+
+  it('shows only the SOPs whose title matches, in the current tab, together with the permission filter', () => {
+    fixture.sops = [...fixture.sops, { ...sop('Owned review', 'me'), status: 'in-review' }]
+    const searched = page('?q=  OWNED ')
+    expect(searched).toContain('Owned procedure')
+    expect(searched).not.toContain('Coauthored procedure')
+    // The In Progress tab's SOP isn't in New SOPs.
+    expect(searched).not.toContain('Owned review procedure')
+    // The hidden SOP code is never searched.
+    expect(page('?q=SOP-HIDDEN')).toContain('>No SOPs match your search.<')
+    expect(page('?q=procedure&role=coauthor')).toContain('Coauthored procedure')
+    expect(page('?q=procedure&role=coauthor')).not.toContain('Owned procedure')
+  })
+
+  it('says "No SOPs match your search." for a search alone, and the search-and-filters message with the permission filter', () => {
+    expect(page('?q=zzz')).toContain('>No SOPs match your search.<')
+    expect(page('?q=zzz&role=main')).toContain('>No SOPs match your search and filters in this category.<')
   })
 
   it('sorts Newest to Oldest by default', () => {

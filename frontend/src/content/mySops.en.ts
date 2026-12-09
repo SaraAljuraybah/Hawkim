@@ -26,8 +26,8 @@ export const mySopsEn: MySopsContent = {
     label: 'Search and filter My SOPs',
     searchLabel: 'Search SOPs',
     searchPlaceholder: 'Search by SOP title',
-    showTitles: 'Show SOP Titles',
-    noTitles: 'No matching SOPs',
+    // The empty list when only a search is typed (with the permission filter too: `empty`).
+    noSearchResults: 'No SOPs match your search.',
     // As on Staff: each order under its heading; the default says "(default)".
     sort: {
       label: 'Sort',
