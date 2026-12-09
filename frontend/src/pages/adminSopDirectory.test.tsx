@@ -139,12 +139,11 @@ describe('the SOP Directory in the admin portal', () => {
     expect(directory('?division=__no-division__')).toContain('>2 SOPs<')
   })
 
-  it('shows the search empty state, with Clear Filters, when nothing matches the search', () => {
+  it('shows the normal empty state, with Clear Filters, when nothing matches', () => {
     fixture.sops = [sop('9', 'pv')]
     const html = directory('?q=nothing')
     expect(html).toContain('>0 SOPs<')
-    expect(html).toContain('>No SOPs match your search.<')
-    expect(sopsEn.filters.noSearchResults).toBe('No SOPs match your search.')
+    expect(html).toContain(`>${sopsEn.filters.empty}<`)
     expect(html).toContain('>Clear Filters<')
   })
 

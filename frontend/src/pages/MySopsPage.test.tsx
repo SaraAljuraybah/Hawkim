@@ -51,23 +51,12 @@ describe('My SOPs presentation and permissions', () => {
     expect(html).toContain('aria-labelledby="my-sops-tab-new"')
   })
 
-  it('searches with a plain text field, not a dropdown; a clear (x) button shows once something is typed (Release 1)', () => {
+  it('searches with a combobox of the titles in the current tab only', () => {
+    fixture.sops = [...fixture.sops, { ...sop('Reviewing', 'me'), status: 'in-review' }]
     const html = renderPage()
-    const input = html.match(/<input[^>]*name="mySopSearch"[^>]*>/)![0]
-    expect(input).toContain('type="search"')
-    expect(input).toContain('placeholder="Search by SOP title or code"')
-    expect(input).not.toContain('role="combobox"')
-    expect(html).not.toContain('role="listbox"')
-    expect(html).not.toContain('aria-label="Clear search"')
-    const searched = renderToStaticMarkup(<MemoryRouter initialEntries={['/my-sops?q=OWNED']}><MySopsPage /></MemoryRouter>)
-    expect(searched).toContain('<button type="button" aria-label="Clear search"')
-    expect(searched).toContain('Owned procedure')
-    expect(searched).not.toContain('Coauthored procedure')
-  })
-
-  it('says "No SOPs match your search." when a search finds nothing', () => {
-    const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/my-sops?q=zzz']}><MySopsPage /></MemoryRouter>)
-    expect(html).toContain('>No SOPs match your search.<')
+    const options = [...html.matchAll(/role="option"[^>]*>([^<]*)</g)].map((match) => match[1])
+    expect(html.match(/<input[^>]*name="mySopSearch"[^>]*>/)![0]).toContain('role="combobox"')
+    expect(options).toEqual(['Coauthored procedure', 'Owned procedure'])
   })
 
   it('sorts Newest to Oldest by default', () => {

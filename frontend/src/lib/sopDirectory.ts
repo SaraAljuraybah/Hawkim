@@ -4,7 +4,6 @@ import { todayIsoDate } from './format'
 import type { MySopSort } from './mySops'
 import { parsePage, readChoice, readList } from './pagination'
 import { matchesDivisionDepartmentFilter } from './organization'
-import { sopMatchesSearch } from './sopSearch'
 
 /** The directory section shown: the active department's SOPs, or Others (SOPs of deleted departments). */
 export const OTHERS_SECTION = '__others__'
@@ -50,6 +49,7 @@ export function filterDirectorySops(
   sort: MySopSort = 'newest',
   { since, divisions = [], getDepartment, departments = [] }: DirectoryFilters = {},
 ): Sop[] {
+  const search = query.trim().toLowerCase()
   const inSection = (sop: Sop) => section === EVERY_SOP || (section === OTHERS_SECTION
     ? sop.directoryGroup === 'others'
     : sop.directoryGroup !== 'others' && (section === ALL_DEPARTMENTS || sop.departmentId === section))
@@ -58,8 +58,7 @@ export function filterDirectorySops(
     sop.status === 'published' && inSection(sop) &&
     matchesDivisionDepartmentFilter(sop.departmentId, divisions, departments, groupOf) &&
     (!since || sop.lastUpdated >= since) &&
-    // Title or SOP code, ignoring case and runs of spaces (lib/sopSearch.ts, as on My SOPs).
-    sopMatchesSearch(sop, query),
+    (!search || sop.code.toLowerCase().includes(search) || sop.title.toLowerCase().includes(search)),
   )
   const direction = sort === 'oldest' ? 1 : -1
   // SOPs with the same date stay in code order in both directions.

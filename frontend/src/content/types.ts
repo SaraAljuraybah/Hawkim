@@ -437,10 +437,6 @@ export interface SopsContent {
     label: string
     searchLabel: string
     searchPlaceholder: string
-    /** Accessible name of the search field's clear (x) button. */
-    clearSearch: string
-    /** The empty list while a search is typed. */
-    noSearchResults: string
     sortLabel: string
     sortNewest: string
     sortOldest: string
@@ -660,10 +656,10 @@ export interface MySopsContent {
     label: string
     searchLabel: string
     searchPlaceholder: string
-    /** Accessible name of the search field's clear (x) button. */
-    clearSearch: string
-    /** The empty list while a search is typed. */
-    noSearchResults: string
+    /** Accessible name of the button that opens the list of SOP titles. */
+    showTitles: string
+    /** Shown in that list when no title matches the search. */
+    noTitles: string
     /** The Sort field: each order's label, listed under its group's heading. */
     sort: {
       label: string

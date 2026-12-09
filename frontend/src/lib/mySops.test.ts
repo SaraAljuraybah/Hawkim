@@ -30,10 +30,9 @@ describe('My SOPs presentation filters', () => {
     expect(items).toEqual(before)
   })
 
-  it('searches titles and SOP codes, ignoring case and runs of spaces (Release 1)', () => {
-    expect(ids(filterMySops(owned(), 'me', { category: 'new', query: '  DOCUMENT   control ' }))).toEqual(['draft'])
-    expect(ids(filterMySops(owned(), 'me', { category: 'new', query: 'sop-secret' }))).toEqual(['draft'])
-    expect(filterMySops(owned(), 'me', { category: 'new', query: 'nothing like it' })).toEqual([])
+  it('searches titles case-insensitively without searching hidden serial codes', () => {
+    expect(ids(filterMySops(owned(), 'me', { category: 'new', query: '  DOCUMENT  ' }))).toEqual(['draft'])
+    expect(filterMySops(owned(), 'me', { category: 'new', query: 'SOP-SECRET' })).toEqual([])
   })
 
   it('combines title and ownership filters and supports clearing them', () => {

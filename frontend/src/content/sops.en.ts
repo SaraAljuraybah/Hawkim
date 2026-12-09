@@ -22,10 +22,7 @@ adminSubtitle: 'Browse every published SOP in your organization.',
   filters: {
     label: 'Search and filter SOPs',
     searchLabel: 'Search SOPs',
-    searchPlaceholder: 'Search by SOP title or code',
-    clearSearch: 'Clear search',
-    // The empty list while a search is typed (with or without other filters).
-    noSearchResults: 'No SOPs match your search.',
+    searchPlaceholder: 'Search by SOP title',
     sortLabel: 'Sort By',
     // The default, as on every Sort list.
     sortNewest: 'Newest to Oldest (default)',
