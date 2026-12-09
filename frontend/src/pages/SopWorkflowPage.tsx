@@ -634,22 +634,21 @@ export function SopWorkflowPage() {
       <FormDialog
         open={deleting !== null && !deletingLast}
         title={dialogs.deleteVersion.title.replace('{version}', deleting?.version ?? '')}
-        description={
-          <>
-            {[
-              dialogs.deleteVersion.description.replaceAll('{version}', deleting?.version ?? ''),
-              ...(deleting?.version === sop.version && previousVersion
-                ? [dialogs.deleteVersion.currentNote.replace('{previous}', previousVersion.version)]
-                : []),
-            ].join(' ')}
-            {/* A check running on this version is stopped by the delete: part of the description, so it is read with the dialog. */}
-            {deletingChecked && (
-              <span className="mt-3 block rounded-lg bg-status-pending-bg px-4 py-3 text-sm text-status-pending-fg">{dialogs.deleteVersion.checkRunning}</span>
-            )}
-          </>
-        }
+        wrapTitle
+        // One bullet per reason: a check running on this version (stopped by the delete) first, then what is removed.
+        descriptionItems={[
+          ...(deletingChecked ? [dialogs.deleteVersion.checkRunning] : []),
+          [
+            dialogs.deleteVersion.description.replaceAll('{version}', deleting?.version ?? ''),
+            ...(deleting?.version === sop.version && previousVersion
+              ? [dialogs.deleteVersion.currentNote.replace('{previous}', previousVersion.version)]
+              : []),
+          ].join(' '),
+        ]}
         cancelLabel={dialogs.deleteVersion.keep}
         confirmLabel={deletingChecked ? dialogs.deleteVersion.checkRunningConfirm : dialogs.deleteVersion.confirm}
+        // The same red Delete as the SOP delete dialogs.
+        confirmVariant="danger"
         onClose={closeOverlay}
         onConfirm={async () => {
           if (!deleting) return

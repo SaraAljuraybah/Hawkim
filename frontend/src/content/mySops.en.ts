@@ -45,8 +45,14 @@ export const mySopsEn: MySopsContent = {
   deleteSop: {
     buttonLabel: 'Delete {title}',
     title: 'Delete {title}',
-    warning: "This permanently deletes the SOP with all its versions and files, reviews, comments and history. This can't be undone.",
-    inReviewWarning: "This SOP is in review. Deleting it withdraws every pending and accepted review request, and the reviewers will see your justification. The SOP is permanently deleted with all its versions and files, reviews, comments and history. This can't be undone.",
+    reasons: {
+      checkRunning: 'A compliance check is running on this SOP. Deleting it will stop the check.',
+      checkRunningVersion: 'A compliance check is running on this version. Deleting it will stop the check.',
+      lastVersion: 'This is the last version. Deleting it will delete the whole SOP.',
+      inReview: 'Deleting it withdraws every pending and accepted review request, and the reviewers will see your justification.',
+      deleted: 'The SOP is permanently deleted with all its versions and files, reviews, comments and history.',
+      permanent: "This can't be undone.",
+    },
     justificationLabel: 'Justification',
     justificationRequired: 'Enter a justification for deleting this SOP.',
     cancel: 'Cancel',
@@ -61,9 +67,7 @@ export const mySopsEn: MySopsContent = {
       'invalid-reason': 'Enter a justification of up to 1,000 characters.',
       failed: "The SOP couldn't be deleted. Please try again.",
     },
-    checkRunningWarning: 'A compliance check is running on this SOP. Deleting it will stop the check.',
     lastVersionTitle: 'Delete v{version}?',
-    lastVersionWarning: 'This is the last version. Deleting it will delete the whole SOP.',
   },
 }
 

@@ -63,6 +63,20 @@ export function deleteErrorText(failure: unknown, content: MySopsContent['delete
   return content.errors[failure instanceof SopDeleteError ? failure.code : 'failed']
 }
 
+/** The bullets that apply, in order: the running check, the last version, the review, what is deleted, and that it is final. */
+export function deleteSopReasons(
+  reasons: MySopsContent['deleteSop']['reasons'],
+  { checkRunning, lastVersion, inReview }: { checkRunning: boolean; lastVersion: boolean; inReview: boolean },
+): string[] {
+  return [
+    ...(checkRunning ? [lastVersion ? reasons.checkRunningVersion : reasons.checkRunning] : []),
+    ...(lastVersion ? [reasons.lastVersion] : []),
+    ...(inReview ? [reasons.inReview] : []),
+    reasons.deleted,
+    reasons.permanent,
+  ]
+}
+
 /** Home-department ownership is independent of the directory being browsed. */
 export function authoredSopsFor(sops: Sop[], userId: string, departmentId: string): Sop[] {
   return sops

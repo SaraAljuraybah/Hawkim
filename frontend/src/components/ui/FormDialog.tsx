@@ -6,6 +6,10 @@ interface FormDialogProps {
   open: boolean
   title: string
   description?: ReactNode
+  /** In place of `description`: the reasons that apply, one bullet each (a single one is shown as a line). */
+  descriptionItems?: readonly string[]
+  /** The title may be long (e.g. an SOP's): it wraps onto more lines, even inside a long word, and is never cut off. */
+  wrapTitle?: boolean
   confirmLabel: string
   /** The cancel button's text. Leave it out for a dialog closed with × (see closeLabel). */
   cancelLabel?: string
@@ -38,6 +42,8 @@ export function FormDialog({
   open,
   title,
   description,
+  descriptionItems,
+  wrapTitle = false,
   confirmLabel,
   cancelLabel,
   closeLabel,
@@ -106,7 +112,7 @@ export function FormDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      aria-describedby={description ? descriptionId : undefined}
+      aria-describedby={description || descriptionItems?.length ? descriptionId : undefined}
       onClose={onClose}
       // Escape: kept open while locked.
       onCancel={(event) => locked && event.preventDefault()}
@@ -123,13 +129,24 @@ export function FormDialog({
               {icon}
             </div>
           )}
-          <h2 id={titleId} className={icon ? 'px-10 text-center text-lg' : closeLabel ? 'pr-10 text-lg' : 'text-lg'}>
+          <h2
+            id={titleId}
+            className={`${icon ? 'px-10 text-center text-lg' : closeLabel ? 'pr-10 text-lg' : 'text-lg'}${wrapTitle ? ' [overflow-wrap:anywhere]' : ''}`}
+          >
             {title}
           </h2>
           {description && (
             <p id={descriptionId} className={icon ? 'mt-2 text-center text-text-gray' : 'mt-2 text-text-gray'}>
               {description}
             </p>
+          )}
+          {!description && descriptionItems && descriptionItems.length === 1 && (
+            <p id={descriptionId} className="mt-2 text-text-gray">{descriptionItems[0]}</p>
+          )}
+          {!description && descriptionItems && descriptionItems.length > 1 && (
+            <ul id={descriptionId} className="mt-2 list-disc space-y-1.5 pl-5 text-text-gray">
+              {descriptionItems.map((item) => <li key={item}>{item}</li>)}
+            </ul>
           )}
           {children && <div className="mt-5 space-y-5">{children}</div>}
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

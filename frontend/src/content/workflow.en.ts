@@ -277,7 +277,7 @@ export const sopWorkflowEn: SopWorkflowContent = {
       currentNote: 'v{previous} becomes the current version.',
       keep: 'Cancel',
       confirm: 'Delete Version',
-      checkRunning: 'A compliance check is running on this version. Deleting it will stop the check. Delete this version?',
+      checkRunning: 'A compliance check is running on this version. Deleting it will stop the check.',
       checkRunningConfirm: 'Delete',
     },
     addCoAuthors: {

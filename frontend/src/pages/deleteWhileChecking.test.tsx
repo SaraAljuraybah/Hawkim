@@ -51,7 +51,13 @@ vi.mock('../state/usersContext', () => ({ useUsers: () => ({ users: [fixture.use
 vi.mock('../state/departmentsContext', () => ({ useDepartments: () => ({ departments: [{ id: 'home', name: 'Home', initials: 'HM', description: '', requiresComplianceCheck: true }], nameOf: () => 'Home', getDepartment: () => undefined }) }))
 vi.mock('../state/guidelinesContext', () => ({ useGuidelines: () => ({ current: { version: '4.0' } }) }))
 
-const CHECK_WARNING = 'A compliance check is running on this version. Deleting it will stop the check. Delete this version?'
+const CHECK_VERSION = 'A compliance check is running on this version. Deleting it will stop the check.'
+const CHECK_SOP = 'A compliance check is running on this SOP. Deleting it will stop the check.'
+const LAST = 'This is the last version. Deleting it will delete the whole SOP.'
+const IN_REVIEW = 'Deleting it withdraws every pending and accepted review request, and the reviewers will see your justification.'
+const DELETED = 'The SOP is permanently deleted with all its versions and files, reviews, comments and history.'
+const PERMANENT = "This can't be undone."
+const REMOVED_V2 = 'v2 will be removed from the SOP history, and its compliance reports will no longer be listed. v1 becomes the current version.'
 
 const person = (id: string): User => ({ id, name: id, email: `${id}@test.invalid`, initials: 'XX', departmentId: 'home', permissions: ['author'] })
 const version = (number: string, uploadedById = 'author'): SopVersion => ({
@@ -98,16 +104,16 @@ beforeEach(() => {
 })
 
 describe('A. Deleting the version a compliance check is running on', () => {
-  it('is available, and its confirmation says the check stops (Cancel / Delete)', async () => {
+  it('is available; the check reason is the first bullet, then what is removed (Cancel / a red Delete)', async () => {
     fixture.sops = [sop([version('1'), version('2')], [check('2')])]
     const reason = render().find((item) => item.type === VersionHistory)!.props.deleteReason as (version: SopVersion) => string | undefined
     expect(reason(version('2'))).toBeUndefined()
     askToDelete('2')
     const dialog = versionDialog()
     expect(dialog.props.open).toBe(true)
-    expect(textOf(dialog.props.description as ReactNode)).toContain(CHECK_WARNING)
-    expect(dialog.props.confirmLabel).toBe('Delete')
-    expect(dialog.props.cancelLabel).toBe('Cancel')
+    expect(dialog.props.descriptionItems).toEqual([CHECK_VERSION, REMOVED_V2])
+    expect(dialog.props.description).toBeUndefined()
+    expect(dialog.props).toMatchObject({ confirmLabel: 'Delete', cancelLabel: 'Cancel', confirmVariant: 'danger', wrapTitle: true })
     expect(sopDialog()).toBeUndefined()
     // The store is called (the database stops the check); a failure keeps the dialog open with the general message.
     fixture.deleteVersion.mockRejectedValue(new Error('Failed to fetch'))
@@ -117,11 +123,14 @@ describe('A. Deleting the version a compliance check is running on', () => {
     expect(textOf(alert?.props.children as ReactNode)).toBe('v2 could not be deleted.')
   })
 
-  it('another version, or none being checked: the usual confirmation', () => {
+  it('another version, or none being checked: a single line, and the same red Delete', () => {
     fixture.sops = [sop([version('1'), version('2')], [check('2')])]
     askToDelete('1')
-    expect(textOf(versionDialog().props.description as ReactNode)).not.toContain(CHECK_WARNING)
-    expect(versionDialog().props.confirmLabel).toBe('Delete Version')
+    expect(versionDialog().props.descriptionItems).toEqual(['v1 will be removed from the SOP history, and its compliance reports will no longer be listed.'])
+    expect(versionDialog().props).toMatchObject({ confirmLabel: 'Delete Version', confirmVariant: 'danger' })
+    fixture.slots = []; fixture.sops = [sop([version('1'), version('2')])]
+    askToDelete('2')
+    expect(versionDialog().props.descriptionItems).toEqual([REMOVED_V2])
   })
 })
 
@@ -168,11 +177,25 @@ describe('C. The delete dialog (My SOPs, and the last version)', () => {
     return DeleteSopDialog({ title: 'Signal Detection', content: mySopsEn.deleteSop, onConfirm: async () => {}, onClose: () => {}, ...props }) as Element
   }
 
-  it('adds the check warning to its description; the justification field is unchanged', () => {
+  it.each([
+    ['My SOPs', {}, [DELETED, PERMANENT]],
+    ['My SOPs, check running', { checkRunning: true }, [CHECK_SOP, DELETED, PERMANENT]],
+    ['My SOPs, in review', { inReview: true }, [IN_REVIEW, DELETED, PERMANENT]],
+    ['My SOPs, in review, check running', { inReview: true, checkRunning: true }, [CHECK_SOP, IN_REVIEW, DELETED, PERMANENT]],
+    ['last version (draft)', { lastVersion: '1' }, [LAST, DELETED, PERMANENT]],
+    ['last version, check running', { lastVersion: '1', checkRunning: true }, [CHECK_VERSION, LAST, DELETED, PERMANENT]],
+    ['last version, in review', { lastVersion: '1', inReview: true }, [LAST, IN_REVIEW, DELETED, PERMANENT]],
+    ['last version, in review, check running', { lastVersion: '1', inReview: true, checkRunning: true }, [CHECK_VERSION, LAST, IN_REVIEW, DELETED, PERMANENT]],
+  ] as const)('%s: one bullet per reason, in order', (_, props, bullets) => {
+    const shown = dialog(props)
+    expect(shown.props.descriptionItems).toEqual(bullets)
+    expect(shown.props.description).toBeUndefined()
+    expect(shown.props).toMatchObject({ confirmVariant: 'danger', confirmLabel: 'Delete', wrapTitle: true })
+  })
+
+  it('the justification field is the same with or without a running check', () => {
     const plain = dialog()
     const checking = dialog({ checkRunning: true })
-    expect(textOf(plain.props.description as ReactNode)).not.toContain('compliance check')
-    expect(textOf(checking.props.description as ReactNode)).toContain('A compliance check is running on this SOP. Deleting it will stop the check.')
     expect(checking.props.title).toBe('Delete Signal Detection')
     const field = (tree: Element) => {
       const { onChange, ...props } = elements(tree.props.children as ReactNode).find((item) => item.type === TextAreaField)!.props
@@ -182,9 +205,7 @@ describe('C. The delete dialog (My SOPs, and the last version)', () => {
     expect(field(checking)).toEqual(field(plain))
   })
 
-  it('for the last version: its title and the whole-SOP warning first', () => {
-    const last = dialog({ lastVersion: '3' })
-    expect(last.props.title).toBe('Delete v3?')
-    expect(textOf(last.props.description as ReactNode)).toMatch(/^This is the last version\. Deleting it will delete the whole SOP\. This permanently deletes the SOP/)
+  it('for the last version: the title names the version', () => {
+    expect(dialog({ lastVersion: '3' }).props.title).toBe('Delete v3?')
   })
 })

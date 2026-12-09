@@ -679,9 +679,19 @@ export interface MySopsContent {
     buttonLabel: string
     /** Dialog title: '{title}'. */
     title: string
-    warning: string
-    /** The warning for an SOP in review: its review requests are withdrawn and the reviewers see the justification. */
-    inReviewWarning: string
+    /**
+     * The reasons shown as bullets, those that apply in this order: a compliance check is running (on the SOP, or on
+     * the version when deleting the last version), the last version, the SOP is in review (its review requests are
+     * withdrawn and the reviewers see the justification), what is deleted, and that it can't be undone.
+     */
+    reasons: {
+      checkRunning: string
+      checkRunningVersion: string
+      lastVersion: string
+      inReview: string
+      deleted: string
+      permanent: string
+    }
     justificationLabel: string
     justificationRequired: string
     cancel: string
@@ -691,11 +701,8 @@ export interface MySopsContent {
     deleted: string
     /** Why the delete was refused, per refusal code. */
     errors: Record<SopDeleteErrorCode, string>
-    /** A compliance check of the SOP is running: deleting it stops the check. */
-    checkRunningWarning: string
-    /** Deleting the last version from the SOP page: the dialog title ('{version}') and its first warning. */
+    /** Deleting the last version from the SOP page: the dialog title ('{version}'). */
     lastVersionTitle: string
-    lastVersionWarning: string
   }
 }
 
@@ -998,7 +1005,7 @@ export interface SopWorkflowContent {
       currentNote: string
       keep: string
       confirm: string
-      /** A compliance check is running on the version: the confirmation says deleting it stops the check. */
+      /** A compliance check is running on the version: the first bullet says deleting it stops the check. */
       checkRunning: string
       checkRunningConfirm: string
     }

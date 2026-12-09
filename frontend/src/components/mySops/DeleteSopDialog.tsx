@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { MySopsContent } from '../../content/types'
 import { REVIEW_TEXT_MAX } from '../../lib/internalReview'
-import { deleteErrorText } from '../../lib/mySops'
+import { deleteErrorText, deleteSopReasons } from '../../lib/mySops'
 import { FormDialog } from '../ui/FormDialog'
 import { TextAreaField } from '../ui/TextAreaField'
 
@@ -54,15 +54,8 @@ export function DeleteSopDialog({ title, content, inReview = false, checkRunning
     <FormDialog
       open
       title={lastVersion ? content.lastVersionTitle.replace('{version}', lastVersion) : content.title.replace('{title}', title)}
-      // The check warning is part of the description, so it is read with the dialog.
-      description={
-        <>
-          {[...(lastVersion ? [content.lastVersionWarning] : []), inReview ? content.inReviewWarning : content.warning].join(' ')}
-          {checkRunning && (
-            <span className="mt-3 block rounded-lg bg-status-pending-bg px-4 py-3 text-sm text-status-pending-fg">{content.checkRunningWarning}</span>
-          )}
-        </>
-      }
+      wrapTitle
+      descriptionItems={deleteSopReasons(content.reasons, { checkRunning, lastVersion: !!lastVersion, inReview })}
       confirmLabel={content.confirm}
       cancelLabel={content.cancel}
       confirmVariant="danger"
