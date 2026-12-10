@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { LoaderCircle } from 'lucide-react'
 import { MessageScreen } from '../components/layout/MessageScreen'
@@ -14,7 +14,8 @@ import { requestHawkimEn } from '../content/accessRequest.en'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import {
   failureField,
-  liveProblem,
+  leavesAddressGroup,
+  recheckedOnChange,
   REQUEST_ERROR_ORDER,
   requestProblems,
   type RequestErrorKey,
@@ -22,7 +23,7 @@ import {
   type RequestValues,
   type FieldProblem,
 } from '../lib/accessRequest'
-import { missingAddressAndMapsUrl, ORGANIZATION_DETAIL_MAX } from '../lib/organizationDetails'
+import { ORGANIZATION_DETAIL_MAX } from '../lib/organizationDetails'
 import { submitAccessRequest, type SubmitFailure } from '../services/accessRequests'
 
 const content = requestHawkimEn
@@ -33,7 +34,6 @@ const EMPTY: RequestValues = {
   organizationEmail: '', organizationAddress: '', organizationMapsUrl: '', organizationWebsite: '', organizationDescription: '',
   approxUsers: '', message: '',
 }
-const IN_ADDRESS_GROUP: readonly RequestField[] = ['organizationAddress', 'organizationMapsUrl']
 /**
  * A field's error. The Contact person group's fields are labelled only Name, Email and Phone, so their
  * "required" names the contact person; every other message reads the same for any field.
@@ -42,6 +42,18 @@ function errorText(field: RequestField, problem: FieldProblem): string {
   if (problem === 'required' && (field === 'contactName' || field === 'email' || field === 'phone')) return content.errors.contactRequired[field]
   return content.errors[problem]
 }
+type Problems = ReturnType<typeof requestProblems>
+/** The message shown for a field or for the Address group, with these problems (undefined: none). */
+function messageFor(key: RequestErrorKey, problems: Problems): string | undefined {
+  const problem = problems[key]
+  if (!problem) return undefined
+  return key === 'addressGroup' ? content.errors.addressGroup : errorText(key, problem)
+}
+/**
+ * Pressing a way off the page (Back to Home) doesn't take focus from the field being typed in, so the field
+ * isn't left (and its check doesn't flash an error) just before the page changes. The click still works.
+ */
+const keepFocus = (event: MouseEvent) => event.preventDefault()
 
 /**
  * "/request-hawkim": the public Request Hawkim form. The access-requests Edge Function stores the
@@ -64,28 +76,40 @@ export function RequestHawkimPage() {
     if (sent) titleRef.current?.focus()
   }, [sent])
 
-  const messageFor = (field: RequestField, next: RequestValues) => {
-    const problem = liveProblem(field, next)
-    return problem && errorText(field, problem)
-  }
-  // While a field's error shows, it's re-checked as they type: it clears once the value is valid (or empty:
-  // "required" waits for Send Request). Otherwise typing shows nothing until they leave the field.
-  // The Address group's error works the same way: re-checked while it shows, gone once one of the two is filled.
+  // Like Change Password: a field is checked when it is left ("required" included), then as they type; Send
+  // Request checks all of them. A change also re-checks what depends on the field (recheckedOnChange).
+  const [touched, setTouched] = useState<Partial<Record<RequestErrorKey, boolean>>>({})
+  // Fields showing a refusal from the server (the organization name or an email is taken): it stays until the
+  // field is changed, as leaving the field can't check it again.
+  const fromServer = useRef(new Set<RequestField>())
+
   const set = (field: RequestField) => (event: { target: { value: string } }) => {
     const next = { ...values, [field]: event.target.value }
+    const problems = requestProblems(next)
+    const rechecked = recheckedOnChange(field)
+    for (const key of rechecked) if (key !== 'addressGroup') fromServer.current.delete(key)
     setValues(next)
+    setErrors((current) => {
+      const updated = { ...current }
+      for (const key of rechecked) {
+        if (touched[key]) updated[key] = messageFor(key, problems)
+        else if (key === field) updated[key] = undefined
+      }
+      return updated
+    })
+  }
+  // Leaving a field checks it. Leaving the Address group (not just moving between its two boxes) checks the group.
+  const check = (field: RequestField) => (event?: FocusEvent) => {
+    if (fromServer.current.has(field)) return
+    const problems = requestProblems(values)
+    const nextField = (Object.keys(refs.current) as RequestField[]).find((key) => refs.current[key] === event?.relatedTarget)
+    const group = leavesAddressGroup(field, nextField)
+    setTouched((current) => ({ ...current, [field]: true, ...(group && { addressGroup: true }) }))
     setErrors((current) => ({
       ...current,
-      [field]: current[field] ? messageFor(field, next) : undefined,
-      ...(IN_ADDRESS_GROUP.includes(field) && current.addressGroup && !missingAddressAndMapsUrl(next.organizationAddress, next.organizationMapsUrl)
-        && { addressGroup: undefined }),
+      [field]: messageFor(field, problems),
+      ...(group && { addressGroup: messageFor('addressGroup', problems) }),
     }))
-  }
-  // Leaving a field with an invalid value shows its error (and the red field) at once. It never clears
-  // one: an empty field keeps the "required" shown after Send Request.
-  const check = (field: RequestField) => () => {
-    const message = messageFor(field, values)
-    if (message) setErrors((current) => ({ ...current, [field]: message }))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -93,13 +117,13 @@ export function RequestHawkimPage() {
     if (sending) return
     setFailure('')
     const problems = requestProblems(values)
+    setTouched(Object.fromEntries(REQUEST_ERROR_ORDER.map((key) => [key, true])))
     const first = REQUEST_ERROR_ORDER.find((key) => problems[key])
     if (first) {
       // Render the messages before moving focus, so screen readers announce the first one. The Address group's
       // "required" has its own message, and focus goes to its first box.
-      flushSync(() => setErrors(Object.fromEntries(REQUEST_ERROR_ORDER.map((key) => [
-        key, key === 'addressGroup' ? problems[key] && content.errors.addressGroup : problems[key] && errorText(key, problems[key]),
-      ]))))
+      flushSync(() => setErrors(Object.fromEntries(REQUEST_ERROR_ORDER.map((key) => [key, messageFor(key, problems)]))))
+      fromServer.current.clear()
       refs.current[first === 'addressGroup' ? 'organizationAddress' : first]?.focus()
       return
     }
@@ -113,6 +137,7 @@ export function RequestHawkimPage() {
     // Refused because of one field (the organization name or the email is taken): its error, and focus there.
     const onField = failureField(result.reason)
     if (onField) {
+      fromServer.current.add(onField.field)
       flushSync(() => setErrors((current) => ({ ...current, [onField.field]: content.errors[onField.error] })))
       refs.current[onField.field]?.focus()
       return
@@ -157,7 +182,7 @@ export function RequestHawkimPage() {
 
   return (
     <div className="relative">
-      <PageBackLink to={content.backLink.href} label={content.backLink.label} />
+      <PageBackLink to={content.backLink.href} label={content.backLink.label} onMouseDown={keepFocus} />
       <MessageScreen title={content.title} text={content.text} logoAlt={content.logoAlt}>
       <form noValidate onSubmit={submit} className={`${FORM_CARD} w-[min(30rem,calc(100vw-2rem))] space-y-5 text-left`}>
         {failure && <p role="alert" className="text-sm text-status-rejected-fg">{failure}</p>}
@@ -219,6 +244,7 @@ export function RequestHawkimPage() {
             value={values.phone}
             error={errors.phone}
             onChange={(phone) => set('phone')({ target: { value: phone } })}
+            onBlur={check('phone')}
           />
         </FieldGroup>
         <TextAreaField
@@ -233,6 +259,7 @@ export function RequestHawkimPage() {
           value={values.message}
           error={errors.message}
           onChange={set('message')}
+          onBlur={check('message')}
         />
         {/* Hidden from people (and screen readers); bots tend to fill it in. */}
         <input ref={website} name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" defaultValue="" />
@@ -240,7 +267,7 @@ export function RequestHawkimPage() {
           {sending && <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" strokeWidth={1.75} />}
           {content.submit}
         </Button>
-        <Button to={content.backLink.href} variant="secondary" className="w-full">{content.backLink.label}</Button>
+        <Button to={content.backLink.href} variant="secondary" className="w-full" onMouseDown={keepFocus}>{content.backLink.label}</Button>
       </form>
       </MessageScreen>
     </div>

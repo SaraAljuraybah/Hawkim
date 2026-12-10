@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { failureField, liveProblem, normalizePhone, REQUEST_ERROR_ORDER, requestProblems, reviewDetails, type RequestValues } from './accessRequest'
+import { failureField, leavesAddressGroup, normalizePhone, recheckedOnChange, REQUEST_ERROR_ORDER, requestProblems, reviewDetails, type RequestValues } from './accessRequest'
 import type { AccessRequestView } from '../services/accessRequests'
 import { requestHawkimEn } from '../content/accessRequest.en'
 
@@ -33,35 +33,54 @@ describe('Request Hawkim form checks', () => {
   })
 })
 
-describe('Request Hawkim live checks (on leaving a field, and while its error shows)', () => {
+describe('Request Hawkim checks as you go (on leaving a field, then as you type; Send Request checks all)', () => {
   const filled: RequestValues = { organization: 'Org', contactName: 'Sara', email: 'sara@org.sa', phone: '+966512345678', approxUsers: '20', message: '', ...details }
 
-  it('shows a wrong email, phone or number of users at once', () => {
-    expect(liveProblem('email', { ...filled, email: 'sara@' })).toBe('email')
-    expect(liveProblem('phone', { ...filled, phone: '+9665123' })).toBe('phone')
-    expect(liveProblem('approxUsers', { ...filled, approxUsers: '0' })).toBe('approxUsers')
-    expect(liveProblem('approxUsers', { ...filled, approxUsers: '2.5' })).toBe('approxUsers')
+  it('finds a wrong email, phone or number of users', () => {
+    expect(requestProblems({ ...filled, email: 'sara@' }).email).toBe('email')
+    expect(requestProblems({ ...filled, phone: '+9665123' }).phone).toBe('phone')
+    expect(requestProblems({ ...filled, approxUsers: '0' }).approxUsers).toBe('approxUsers')
+    expect(requestProblems({ ...filled, approxUsers: '2.5' }).approxUsers).toBe('approxUsers')
   })
 
-  it('shows nothing once the value is valid', () => {
-    for (const field of ['organization', 'contactName', 'email', 'phone', 'approxUsers', 'message'] as const) {
-      expect(liveProblem(field, filled), field).toBeUndefined()
-    }
+  it('finds nothing once the values are valid', () => {
+    expect(requestProblems(filled)).toEqual({})
   })
 
-  it('leaves "required" to Send Request: an empty field shows nothing', () => {
+  it('finds "required" for an empty required field, so leaving it empty shows it (as Change Password)', () => {
     for (const field of ['organization', 'contactName', 'email', 'phone', 'organizationEmail', 'organizationDescription', 'approxUsers'] as const) {
       expect(requestProblems({ ...filled, [field]: '' })[field], field).toBe('required')
-      expect(liveProblem(field, { ...filled, [field]: '' }), field).toBeUndefined()
+    }
+    // The optional fields have no "required".
+    for (const field of ['organizationAddress', 'organizationMapsUrl', 'organizationWebsite', 'message'] as const) {
+      expect(requestProblems({ ...filled, organizationAddress: 'Riyadh', [field]: '' })[field], field).toBeUndefined()
     }
   })
 
-  it('shows a wrong organization email, link or a value that is too long at once', () => {
-    expect(liveProblem('organizationEmail', { ...filled, organizationEmail: 'info@' })).toBe('email')
-    expect(liveProblem('organizationMapsUrl', { ...filled, organizationMapsUrl: 'maps.google.com' })).toBe('mapsUrl')
-    expect(liveProblem('organizationWebsite', { ...filled, organizationWebsite: 'http://org.sa' })).toBe('url')
-    expect(liveProblem('organizationAddress', { ...filled, organizationAddress: 'a'.repeat(301) })).toBe('tooLong')
-    expect(liveProblem('organizationDescription', { ...filled, organizationDescription: 'd'.repeat(1001) })).toBe('tooLong')
+  it('finds a wrong organization email, link or a value that is too long', () => {
+    expect(requestProblems({ ...filled, organizationEmail: 'info@' }).organizationEmail).toBe('email')
+    expect(requestProblems({ ...filled, organizationMapsUrl: 'https://www.youtube.com' }).organizationMapsUrl).toBe('mapsUrl')
+    expect(requestProblems({ ...filled, organizationWebsite: 'https://org' }).organizationWebsite).toBe('url')
+    expect(requestProblems({ ...filled, organizationAddress: 'a'.repeat(301) }).organizationAddress).toBe('tooLong')
+    expect(requestProblems({ ...filled, organizationDescription: 'd'.repeat(1001) }).organizationDescription).toBe('tooLong')
+  })
+
+  it('re-checks what depends on the changed field: the organization email with the contact email, the Address group with its boxes', () => {
+    expect(recheckedOnChange('email')).toEqual(['email', 'organizationEmail'])
+    expect(recheckedOnChange('organizationAddress')).toEqual(['organizationAddress', 'addressGroup'])
+    expect(recheckedOnChange('organizationMapsUrl')).toEqual(['organizationMapsUrl', 'addressGroup'])
+    for (const field of ['organization', 'organizationEmail', 'organizationWebsite', 'organizationDescription', 'approxUsers', 'contactName', 'phone', 'message'] as const) {
+      expect(recheckedOnChange(field), field).toEqual([field])
+    }
+  })
+
+  it('checks the Address group when focus leaves it, not when it moves between the address and the Google Maps link', () => {
+    expect(leavesAddressGroup('organizationAddress', 'organizationMapsUrl')).toBe(false)
+    expect(leavesAddressGroup('organizationMapsUrl', 'organizationAddress')).toBe(false)
+    expect(leavesAddressGroup('organizationAddress', 'organizationWebsite')).toBe(true)
+    expect(leavesAddressGroup('organizationMapsUrl', 'organizationWebsite')).toBe(true)
+    expect(leavesAddressGroup('organizationMapsUrl', undefined)).toBe(true)
+    expect(leavesAddressGroup('organizationEmail', 'organizationAddress')).toBe(false)
   })
 })
 
@@ -97,7 +116,6 @@ describe('Request Hawkim: the organization’s details, with the Organization Pr
   it('refuses an organization email that is the contact person’s email, ignoring case and spaces (PBI 1)', () => {
     expect(requestProblems({ ...valid, organizationEmail: valid.email })).toEqual({ organizationEmail: 'sameEmail' })
     expect(requestProblems({ ...valid, organizationEmail: '  LAMA@RiyadhPharma.example ', email: 'lama@riyadhpharma.example  ' })).toEqual({ organizationEmail: 'sameEmail' })
-    expect(liveProblem('organizationEmail', { ...valid, organizationEmail: valid.email })).toBe('sameEmail')
     expect(requestHawkimEn.errors.sameEmail).toBe('The organization email must be different from your email.')
     // Another address is fine; an invalid or empty one keeps its own problem.
     expect(requestProblems({ ...valid, organizationEmail: 'info@riyadhpharma.example' })).toEqual({})

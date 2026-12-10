@@ -76,14 +76,26 @@ export function requestProblems(values: RequestValues): Partial<Record<RequestEr
   return problems
 }
 
+/** The Address group's two boxes: its error shows once focus leaves the group, not when moving between them. */
+export const ADDRESS_GROUP_FIELDS: readonly RequestField[] = ['organizationAddress', 'organizationMapsUrl']
+
 /**
- * A field's problem as shown while filling in the form: on leaving it, and while typing once its error
- * shows. "required" waits for Send Request, so an empty field shows nothing here (nor does the Address
- * group: its error only comes from Send Request).
+ * What a change to `field` re-checks, once each was left (or after Send Request): the field itself, and what
+ * depends on it. The organization email must differ from the contact person's email, and the Address group needs
+ * one of its two boxes.
  */
-export function liveProblem(field: RequestField, values: RequestValues): FieldProblem | undefined {
-  const problem = requestProblems(values)[field]
-  return problem === 'required' ? undefined : problem
+export function recheckedOnChange(field: RequestField): RequestErrorKey[] {
+  if (field === 'email') return ['email', 'organizationEmail']
+  if (ADDRESS_GROUP_FIELDS.includes(field)) return [field, 'addressGroup']
+  return [field]
+}
+
+/**
+ * Whether leaving `field` for `next` (the element taking focus, if any) also checks the Address group: yes,
+ * unless focus goes from one of its boxes to the other.
+ */
+export function leavesAddressGroup(field: RequestField, next: RequestField | undefined): boolean {
+  return ADDRESS_GROUP_FIELDS.includes(field) && !(next && next !== field && ADDRESS_GROUP_FIELDS.includes(next))
 }
 
 /**
