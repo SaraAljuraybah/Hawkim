@@ -72,9 +72,12 @@ describe('internal parallel review across transitions and detail views', () => {
     vi.advanceTimersByTime(1000)
     const uploaded = uploadVersion(finished, 'author', { fileName: 'revised.pdf', fileType: 'pdf' })
     fixture.sop = uploaded
-    const button = render(<SopWorkflowPage />).match(/<button[^>]*>Add Reviewers<\/button>/)![0]
-    expect(button).toContain('disabled=""')
-    expect(button).toContain('aria-describedby="submit-hint"')
+    // The new version isn't checked yet: unavailable (aria-disabled, so its tooltip gets the hover), with the inline hint.
+    const page = render(<SopWorkflowPage />)
+    const button = page.match(/<button[^>]*>Add Reviewers<\/button>/)![0]
+    expect(button).toContain('aria-disabled="true"')
+    expect(button).toMatch(/aria-describedby="submit-hint [^"]+"/)
+    expect(page).toContain(`>${sopWorkflowEn.actions.checkBeforeReviewers}</span>`)
     const html = renderToStaticMarkup(<SubmitDialog mode="version" sop={uploaded} content={sopWorkflowEn.dialogs} onSubmit={() => {}} onClose={() => {}} />)
     expect(html).toContain(internalReviewEn.submit.versionIntro.replace('{version}', '2'))
     expect(html).not.toContain('A reviewer who already has a request will get this version instead.')

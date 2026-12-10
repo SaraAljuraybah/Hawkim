@@ -936,6 +936,8 @@ export interface SopWorkflowContent {
     checkNeeded: string
     /** The completed check used an older GVP version; `{version}` is the current one. */
     checkCurrentNeeded: string
+    /** Tooltip of Add Reviewers while the current version still needs its compliance check (any of the three reasons above). */
+    checkBeforeReviewers: string
   }
   comments: {
     title: string

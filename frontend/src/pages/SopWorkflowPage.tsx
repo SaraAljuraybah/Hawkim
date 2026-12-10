@@ -194,6 +194,18 @@ export function SopWorkflowPage() {
         ? actions.checkCurrentNeeded.replace('{version}', guidelines.current?.version ?? '')
         : actions.checkNeeded
   const submitReason = sop.status === 'returned' && !canResubmit(sop) ? actions.resubmitHint : checkReason
+  /**
+   * Add Reviewers while the current version still needs its compliance check: unavailable, with the same tooltip as
+   * the History section's blocked buttons. aria-disabled (not disabled) keeps it focusable and lets it receive the
+   * hover; it has no click handler. The inline hint (#submit-hint) still gives the specific reason.
+   */
+  const checkFirstButton = (label: string) => (
+    <Tooltip openOnTap text={actions.checkBeforeReviewers}>
+      {(tooltipId) => (
+        <Button size="sm" aria-disabled aria-describedby={`submit-hint ${tooltipId}`}>{label}</Button>
+      )}
+    </Tooltip>
+  )
   // Legacy review plans keep their existing handoff. Parallel reviews await this main-Author action.
   // Submit for review during internal review: the current version to more reviewers, or a new version (once checked) to the reviewers chosen.
   const addReviewers = isMainAuthor && canAddReviewers(sop)
@@ -461,7 +473,9 @@ export function SopWorkflowPage() {
                   {actions.response}
                 </Button>
               )}
-              {isMainAuthor && canSubmit && (
+              {isMainAuthor && canSubmit && (submitReason && submitReason === checkReason ? (
+                checkFirstButton(sop.status === 'returned' ? actions.resubmit : actions.submit)
+              ) : (
                 <Button
                   size="sm"
                   disabled={!!submitReason}
@@ -470,11 +484,12 @@ export function SopWorkflowPage() {
                 >
                   {sop.status === 'returned' ? actions.resubmit : actions.submit}
                 </Button>
-              )}
-              {(addReviewers || sendVersion) && (
-                <Button size="sm" disabled={!!requestReason} aria-describedby={requestReason ? 'submit-hint' : undefined}
-                  onClick={(event) => open(sendVersion ? 'submit' : 'addReviewers', event.currentTarget)}>{actions.submit}</Button>
-              )}
+              ))}
+              {(addReviewers || sendVersion) && (requestReason ? (
+                checkFirstButton(actions.submit)
+              ) : (
+                <Button size="sm" onClick={(event) => open(sendVersion ? 'submit' : 'addReviewers', event.currentTarget)}>{actions.submit}</Button>
+              ))}
               {showApproval && (!approvalBlocker ? (
                 <Button size="sm" grayWhenDisabled onClick={(event) => open('approval', event.currentTarget)}>{approvalEn.action}</Button>
               ) : (
