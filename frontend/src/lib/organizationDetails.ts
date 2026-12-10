@@ -13,7 +13,7 @@ export const ORGANIZATION_DETAIL_MAX: Record<OrganizationProfileField, number> =
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** An https:// link with a host that has a dot and no spaces (as the database checks). http:// is refused. */
-const URL_PATTERN = /^https:\/\/[^\s/?#]+\.[^\s]*$/i
+export const URL_PATTERN = /^https:\/\/[^\s/?#]+\.[^\s]*$/i
 /**
  * A Google Maps link, as the database checks it (is_google_maps_link, 20261206140000): https:// on google.com/maps or
  * another Google country domain with /maps (google.sa/maps, google.com.sa/maps, google.co.uk/maps, with or without
@@ -34,6 +34,17 @@ export function organizationDetailProblem(field: OrganizationProfileField, value
   if (field === 'mapsUrl' && !GOOGLE_MAPS_PATTERN.test(text)) return 'mapsUrl'
   if (field === 'website' && !URL_PATTERN.test(text)) return 'url'
   return undefined
+}
+
+/**
+ * Whether a website (`website`) or a Google Maps link (`mapsUrl`) that isn't valid would be valid if it started
+ * with https://: it has no scheme (e.g. maps.app.goo.gl/abc, www.example.com) or starts with http://. Nothing adds
+ * https:// for them: the database and the Edge Function take https:// links only.
+ */
+export function lacksHttps(field: 'website' | 'mapsUrl', value: string): boolean {
+  const text = value.trim()
+  if (/^https:\/\//i.test(text)) return false
+  return (field === 'mapsUrl' ? GOOGLE_MAPS_PATTERN : URL_PATTERN).test(`https://${text.replace(/^http:\/\//i, '')}`)
 }
 
 /** The Address group's rule: an address or a Google Maps link, at least one (both is fine). */

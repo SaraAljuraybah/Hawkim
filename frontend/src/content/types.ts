@@ -2164,6 +2164,8 @@ export interface RequestHawkimContent {
     url: string
     /** A Google Maps link that isn't one (lib/organizationDetails.ts GOOGLE_MAPS_PATTERN). */
     mapsUrl: string
+    /** A Google Maps link or website that only lacks https:// (none, or http://). */
+    httpsRequired: string
     /** Both the address and the Google Maps link are empty (after Send Request). */
     addressGroup: string
     tooLong: string

@@ -4,7 +4,7 @@
 import { reviewRequestEn } from '../content/accessRequest.en'
 import type { OrganizationProfileField } from '../content/types'
 import type { AccessRequestView } from '../services/accessRequests'
-import { missingAddressAndMapsUrl, organizationDetailProblem } from './organizationDetails'
+import { lacksHttps, missingAddressAndMapsUrl, organizationDetailProblem } from './organizationDetails'
 
 /**
  * `email` is the contact person's email. The organization's details are `organization…`: the Website is
@@ -17,8 +17,11 @@ export type RequestField =
 export type RequestValues = Record<RequestField, string>
 /** Where a problem shows: a field, or the Address group (Address and Google Maps link both empty). */
 export type RequestErrorKey = RequestField | 'addressGroup'
-/** `sameEmail`: the organization email is the contact person's email (PBI 1). */
-export type FieldProblem = 'required' | 'email' | 'phone' | 'approxUsers' | 'url' | 'mapsUrl' | 'tooLong' | 'sameEmail'
+/**
+ * `sameEmail`: the organization email is the contact person's email (PBI 1). `httpsRequired`: a website or Google
+ * Maps link that would be valid with https:// (none, or http://).
+ */
+export type FieldProblem = 'required' | 'email' | 'phone' | 'approxUsers' | 'url' | 'mapsUrl' | 'httpsRequired' | 'tooLong' | 'sameEmail'
 
 /** The problems in the form's order (focus goes to the first); the Address group comes before its two fields. */
 export const REQUEST_ERROR_ORDER: readonly RequestErrorKey[] = [
@@ -65,6 +68,9 @@ export function requestProblems(values: RequestValues): Partial<Record<RequestEr
     const problem = required && !text(field) ? 'required' : organizationDetailProblem(profileField, values[field])
     if (problem) problems[field] = problem
   }
+  // A link that is right but for its https://: say so rather than "Enter a Google Maps link." or the website's message.
+  if (problems.organizationMapsUrl === 'mapsUrl' && lacksHttps('mapsUrl', values.organizationMapsUrl)) problems.organizationMapsUrl = 'httpsRequired'
+  if (problems.organizationWebsite === 'url' && lacksHttps('website', values.organizationWebsite)) problems.organizationWebsite = 'httpsRequired'
   if (!problems.organizationEmail && text('organizationEmail').toLowerCase() === text('email').toLowerCase()) {
     problems.organizationEmail = 'sameEmail'
   }

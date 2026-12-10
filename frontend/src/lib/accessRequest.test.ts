@@ -94,8 +94,30 @@ describe('Request Hawkim: the organization’s details, with the Organization Pr
   it('leaves the website optional, and takes https:// links only', () => {
     expect(requestProblems({ ...valid, organizationWebsite: '' })).toEqual({})
     expect(requestProblems({ ...valid, organizationWebsite: 'https://riyadhpharma.example' })).toEqual({})
-    expect(requestProblems({ ...valid, organizationWebsite: 'http://riyadhpharma.example' })).toEqual({ organizationWebsite: 'url' })
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'http://maps.google.com' })).toEqual({ organizationMapsUrl: 'mapsUrl' })
+    expect(requestProblems({ ...valid, organizationWebsite: 'http://riyadhpharma.example' })).toEqual({ organizationWebsite: 'httpsRequired' })
+    expect(requestProblems({ ...valid, organizationMapsUrl: 'http://maps.google.com' })).toEqual({ organizationMapsUrl: 'httpsRequired' })
+  })
+
+  it('says "The link must start with https://" for a Google Maps link or website that only lacks https:// (none added)', () => {
+    expect(requestHawkimEn.errors.httpsRequired).toBe('The link must start with https://')
+    for (const link of ['maps.app.goo.gl/abc', 'google.com/maps/place/Riyadh', 'www.google.com.sa/maps', 'maps.google.com', 'goo.gl/maps/xyz',
+      'http://maps.app.goo.gl/abc', 'HTTP://google.sa/maps', '  maps.app.goo.gl/abc  ']) {
+      expect(requestProblems({ ...valid, organizationMapsUrl: link }).organizationMapsUrl, link).toBe('httpsRequired')
+    }
+    for (const link of ['www.example.com', 'riyadhpharma.example', 'http://www.example.com', 'example.com/about']) {
+      expect(requestProblems({ ...valid, organizationWebsite: link }).organizationWebsite, link).toBe('httpsRequired')
+    }
+  })
+
+  it(`keeps "Enter a Google Maps link." for a value that isn't a Google Maps link, and the website's message for one that isn't a link`, () => {
+    for (const link of ['youtube.com/watch?v=abc', 'http://www.youtube.com', 'https://www.youtube.com', 'riyadh', 'maps', 'ftp://maps.google.com']) {
+      expect(requestProblems({ ...valid, organizationMapsUrl: link }).organizationMapsUrl, link).toBe('mapsUrl')
+    }
+    for (const link of ['example', 'http://example', 'https://example', 'www example.com', 'ftp://example.com']) {
+      expect(requestProblems({ ...valid, organizationWebsite: link }).organizationWebsite, link).toBe('url')
+    }
+    // Valid https:// links have no problem (in any case).
+    expect(requestProblems({ ...valid, organizationMapsUrl: 'HTTPS://maps.app.goo.gl/abc', organizationWebsite: 'https://www.example.com' })).toEqual({})
   })
 
   it('takes only Google Maps links in the Google Maps field, as the Organization Profile (PBI 13)', () => {
