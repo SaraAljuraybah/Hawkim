@@ -3,6 +3,7 @@ import { ChevronDown, X } from 'lucide-react'
 import { peoplePickerEn } from '../../content/peoplePicker.en'
 import type { PeoplePickerContent } from '../../content/types'
 import { FieldShell } from './FieldShell'
+import { watchOutsidePress } from './outsidePress'
 import { controlClasses, useFieldIds } from './useFieldIds'
 
 export interface PersonOption {
@@ -40,12 +41,17 @@ interface PeoplePickerProps {
 
 /**
  * Searchable multi-select for people (WAI-ARIA combobox with a listbox popup).
- * Typing filters by name or description; ↓/↑ (and Home/End) move through the
+ * Typing filters by name or description; â†“/â†‘ (and Home/End) move through the
  * list, Enter adds the highlighted person and keeps the list open, Escape closes
  * it. Picked people are shown as chips with a remove button; Backspace in an
  * empty input removes the last one. Additions and removals are announced.
- * The list opens on typing, ↓, a click or the chevron, and scrolls inside itself; the
+ * The list opens on typing, â†“, a click or the chevron, and scrolls inside itself; the
  * search text is cleared when focus leaves the picker.
+ *
+ * The list is in the page flow, so closing it moves whatever is below it (e.g. a dialog's
+ * Add button). When focus leaves the search because of a pointer press, the list closes once
+ * that press has become a click, not when the press starts: otherwise the button would move away
+ * from under the pointer between mousedown and mouseup, and the browser wouldn't click it.
  */
 export function PeoplePicker({
   label,
@@ -69,6 +75,8 @@ export function PeoplePicker({
 
   const localRef = useRef<HTMLInputElement>(null)
   const ref = inputRef ?? localRef
+  /** Whether a pointer press that started outside the search hasn't ended in a click yet. */
+  const pressing = useRef<() => boolean>(() => false)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -92,6 +100,25 @@ export function PeoplePicker({
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
   }, [activeId])
+
+  function closeList() {
+    setOpen(false)
+    // Leftover search text could be mistaken for a selection.
+    setQuery('')
+  }
+
+  // See the note above the component: a press elsewhere closes the list on its click.
+  useEffect(() => {
+    const watch = watchOutsidePress(
+      document,
+      // Presses on an option or the chevron keep focus in the search (preventDefault) and don't blur it.
+      (target) => target === ref.current,
+      // Unless focus came back to the search (e.g. a form error moved it there).
+      () => { if (document.activeElement !== ref.current) closeList() },
+    )
+    pressing.current = watch.pressing
+    return watch.stop
+  }, [ref])
 
   function announce(message: string) {
     setAnnouncement('')
@@ -211,14 +238,12 @@ export function PeoplePicker({
           }}
           onClick={() => setOpen(true)}
           onBlur={() => {
-            // Leftover search text could be mistaken for a selection.
-            setOpen(false)
-            setQuery('')
+            if (!pressing.current()) closeList()
           }}
           onKeyDown={handleKeyDown}
           className={`py-2.5 pr-11 ${controlClasses(error)}`}
         />
-        {/* Out of the tab order: the input already opens the list with ↓. */}
+        {/* Out of the tab order: the input already opens the list with â†“. */}
         <button
           type="button"
           tabIndex={-1}
