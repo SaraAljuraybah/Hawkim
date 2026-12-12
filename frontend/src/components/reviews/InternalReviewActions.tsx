@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { internalReviewEn as text } from '../../content/internalReview.en'
 import type { Sop } from '../../data/mock/types'
 import { currentInternalRound, isInternalReviewPending, REVIEW_TEXT_MAX } from '../../lib/internalReview'
@@ -34,7 +35,8 @@ export function InternalReviewActions({ sop, onComplete }: { sop: Sop; onComplet
   async function confirm() {
     if (!target) return false
     const required = target.decision === 'returned' ? text.actions.returnRequired : target.decision === 'declined' ? text.actions.declineRequired : ''
-    if (required && !comment.trim()) { setFieldError(required); commentRef.current?.focus(); return false }
+    // As the SOP delete Justification: the error is on screen before focus moves to the field, so it is announced.
+    if (required && !comment.trim()) { flushSync(() => setFieldError(required)); commentRef.current?.focus(); return false }
     try {
       if (target.decision === 'declined') await store.declineInternalReview(sop.id, target.roundId, target.assignmentId, comment)
       else await store.decideInternalReview(sop.id, target.roundId, target.assignmentId, target.decision, comment)
@@ -74,7 +76,7 @@ export function InternalReviewActions({ sop, onComplete }: { sop: Sop; onComplet
       confirmLabel={dialog.confirm} cancelLabel={text.actions.cancel} onConfirm={confirm} onClose={close}>
       {error && <p role="alert" className="text-sm text-status-rejected-fg">{error}</p>}
       <TextAreaField ref={commentRef} name="internalReviewFeedback" label={dialog.label}
-        required={target.decision !== 'completed'} error={fieldError || undefined} rows={4} maxLength={REVIEW_TEXT_MAX} value={comment} onChange={(event) => { setComment(event.target.value); setError(''); setFieldError('') }} />
+        required={target.decision !== 'completed'} requiredMark={target.decision !== 'completed'} error={fieldError || undefined} rows={4} maxLength={REVIEW_TEXT_MAX} value={comment} onChange={(event) => { setComment(event.target.value); setError(''); setFieldError('') }} />
     </FormDialog>}
   </div>
 }
