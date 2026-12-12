@@ -110,8 +110,9 @@ disposable local database with explicit permission. Never run them against the s
 - Reviewers from other departments: `20261102130000_other_department_reviewers.sql`, applied to the live project on 2 November 2026.
   The Quality Document Controller is hidden from the reviewer list in the browser only, because that
   setting isn't in the database.
-- Unanswered requests expire when review functions are called or an SOP loads, not at a scheduled
-  time. That is enough for in-app notifications; a scheduled job would only be needed for emails.
+- Unanswered requests expire when review functions are called or an SOP loads, and every 15 minutes
+  through the pg_cron job `hawkim-expire-review-requests` (`20261212120000_scheduled_review_expiry.sql`),
+  so the stored status is at most 15 minutes late even if nobody opens the SOP.
 - Frontend date handling outside review deadlines still uses the device's time zone for some legacy
   (sample-only) flows; devices in Saudi Arabia give the same results.
 - Do not reset the database or replay the whole migration history:
