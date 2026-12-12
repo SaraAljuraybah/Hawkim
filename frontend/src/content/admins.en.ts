@@ -77,6 +77,7 @@ export const adminsEn: AdminsContent = {
       nameRequired: "Enter the Admin's full name.",
       emailInvalid: 'Enter a valid email address, e.g. name@example.com.',
       emailTaken: 'Someone with this email already has a Hawkim account.',
+      emailCancelledStaff: 'This email belongs to a staff member whose invitation was cancelled. Invite them again from Add Staff.',
       phoneRequired: 'Enter a phone number.',
       phoneInvalid: 'Enter the 8 digits after +9665.',
     },

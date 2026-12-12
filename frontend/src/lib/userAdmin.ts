@@ -39,6 +39,8 @@ export interface NewUser {
 export type NewUserField = 'name' | 'email' | 'phone' | 'divisionId' | 'departmentId' | 'position' | 'permissions'
 export type NewUserProblem =
   | 'name-required' | 'email-invalid' | 'email-taken' | 'phone-required' | 'phone-invalid'
+  /** Add Admin (or Edit Admin) with the email of a staff member whose invitation was cancelled: re-invited from Add Staff. */
+  | 'email-cancelled-staff'
   | 'division-required' | 'department-required' | 'position-required' | 'position-too-long' | 'approver-outside-quality'
 
 /** Longest position (job title), in characters; the database checks the same limit. */
@@ -205,12 +207,15 @@ export function validateNewUser(user: NewUser, activeUsers: User[], departments:
   const department = departments.find((item) => item.id === user.departmentId)
   const outsideDivision = !!department && !!user.divisionId && departmentsInDivision([department], user.divisionId).length === 0
   const staff = !isSystemAdmin(user)
+  // A staff member whose invitation was cancelled is re-invited by Add Staff only (never made an Admin).
+  const cancelledStaff = (other: User) => other.invitation === 'cancelled' && !isSystemAdmin(other)
+  const taken = activeUsers.find((other) => other.email.toLowerCase() === email && !(staff && cancelledStaff(other)))
   return {
     name: user.name.trim() ? undefined : 'name-required',
     email: !EMAIL_PATTERN.test(email)
       ? 'email-invalid'
-      : activeUsers.some((other) => other.email.toLowerCase() === email && !(staff && other.invitation === 'cancelled' && !isSystemAdmin(other)))
-        ? 'email-taken'
+      : taken
+        ? (cancelledStaff(taken) ? 'email-cancelled-staff' : 'email-taken')
         : undefined,
     phone: !user.phone.trim() ? 'phone-required' : normalizePhone(user.phone) ? undefined : 'phone-invalid',
     divisionId: !staff || user.divisionId ? undefined : 'division-required',

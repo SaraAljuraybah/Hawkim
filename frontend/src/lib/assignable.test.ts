@@ -56,7 +56,13 @@ describe('Add Staff with the email of someone not activated', () => {
     expect(withInvitationCancelled(everyone, 'waiting').filter((user) => user.id !== 'waiting')).toEqual(everyone.filter((user) => user.id !== 'waiting'))
   })
 
-  it('never through Add Admin', () => {
-    expect(validateNewUser({ ...staff, permissions: ['admin'], position: '', departmentId: '', divisionId: '' }, everyone).email).toBe('email-taken')
+  it('never through Add Admin, which says to invite them again from Add Staff', () => {
+    const admin = { ...staff, permissions: ['admin' as const], position: '', departmentId: '', divisionId: '' }
+    expect(validateNewUser(admin, everyone).email).toBe('email-cancelled-staff')
+    // Everyone else's email is simply taken, as before.
+    expect(validateNewUser({ ...admin, email: 'waiting@example.test' }, everyone).email).toBe('email-taken')
+    expect(validateNewUser({ ...admin, email: 'legacy@example.test' }, everyone).email).toBe('email-taken')
+    const cancelledAdmin = person('boss', { invitation: 'cancelled', permissions: ['admin'] })
+    expect(validateNewUser({ ...admin, email: 'boss@example.test' }, [cancelledAdmin]).email).toBe('email-taken')
   })
 })

@@ -1887,6 +1887,8 @@ export interface AdminAddUserContent {
     nameRequired: string
     emailInvalid: string
     emailTaken: string
+    /** Add Admin and Edit Admin only: the email is a staff member's whose invitation was cancelled. Else emailTaken. */
+    emailCancelledStaff?: string
     phoneRequired: string
     phoneInvalid: string
     divisionRequired: string
@@ -2243,7 +2245,7 @@ export interface UserFormText {
   email: { label: string }
   phone: { label: string; hint: string }
   cancel: string
-  errors: Pick<AdminAddUserContent['errors'], 'nameRequired' | 'emailInvalid' | 'emailTaken' | 'phoneRequired' | 'phoneInvalid'>
+  errors: Pick<AdminAddUserContent['errors'], 'nameRequired' | 'emailInvalid' | 'emailTaken' | 'emailCancelledStaff' | 'phoneRequired' | 'phoneInvalid'>
 }
 
 /** The two administrator levels, as shown. */
