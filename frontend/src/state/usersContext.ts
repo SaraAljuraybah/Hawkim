@@ -48,6 +48,11 @@ export interface UsersStore {
    * has done it; rejects with a ReactivateStaffError (nothing changes).
    */
   reactivateUser: (userId: string) => Promise<void>
+  /**
+   * After Cancel invitation (Staff → Sent Invitations) succeeded: this copy marks the person's invitation cancelled,
+   * as the database already has it, so Add Staff re-invites them without a page reload.
+   */
+  markInvitationCancelled: (userId: string) => void
 
   // Manage Organization → Admins. The server checks who may do each (services/admins.ts).
   /**

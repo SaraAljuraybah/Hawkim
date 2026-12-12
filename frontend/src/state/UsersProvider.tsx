@@ -9,6 +9,7 @@ import {
   PERMISSIONS,
   permissionChangeBlockers,
   validateNewUser,
+  withInvitationCancelled,
   type NewUser,
 } from '../lib/userAdmin'
 import { useDepartments } from './departmentsContext'
@@ -155,6 +156,11 @@ export function UsersProvider({ children }: { children: ReactNode }) {
     [commit],
   )
 
+  const markInvitationCancelled = useCallback(
+    (userId: string) => commit(withInvitationCancelled(latestRef.current, userId)),
+    [commit],
+  )
+
   const updateAdmin = useCallback(
     async (userId: string, details: AdminDetails) => {
       const target = latestRef.current.find((user) => user.id === userId && !user.deletedAt && isSystemAdmin(user))
@@ -196,8 +202,8 @@ export function UsersProvider({ children }: { children: ReactNode }) {
   )
 
   const store = useMemo<UsersStore>(
-    () => ({ status, users, activeUsers, getUser, nameOf, addUser, updateUser, deleteUser, reactivateUser, updateAdmin, deleteAdmin, reactivateAdmin }),
-    [status, users, activeUsers, getUser, nameOf, addUser, updateUser, deleteUser, reactivateUser, updateAdmin, deleteAdmin, reactivateAdmin],
+    () => ({ status, users, activeUsers, getUser, nameOf, addUser, updateUser, deleteUser, reactivateUser, markInvitationCancelled, updateAdmin, deleteAdmin, reactivateAdmin }),
+    [status, users, activeUsers, getUser, nameOf, addUser, updateUser, deleteUser, reactivateUser, markInvitationCancelled, updateAdmin, deleteAdmin, reactivateAdmin],
   )
 
   return <UsersContext.Provider value={store}>{children}</UsersContext.Provider>

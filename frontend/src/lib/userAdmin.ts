@@ -221,6 +221,14 @@ export function validateNewUser(user: NewUser, activeUsers: User[], departments:
 }
 
 /**
+ * The people with this person's invitation marked cancelled (Cancel invitation succeeded), so Add Staff can
+ * re-invite them at once instead of calling their email taken until the page is reloaded.
+ */
+export function withInvitationCancelled(users: User[], userId: string): User[] {
+  return users.map((user) => (user.id === userId ? { ...user, invitation: 'cancelled' as const } : user))
+}
+
+/**
  * A user's details as the form's starting values. The division is their department's; without an
  * active department, both wait to be chosen.
  */

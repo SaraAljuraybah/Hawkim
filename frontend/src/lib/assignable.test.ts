@@ -3,7 +3,7 @@ import type { Department, Sop, User } from '../data/mock/types'
 import { eligibleApprovers } from './approval'
 import { isAssignable } from './assignable'
 import { eligibleReviewers, qualityController, validateWorkflowConfiguration } from './reviewFlow'
-import { validateNewUser } from './userAdmin'
+import { validateNewUser, withInvitationCancelled } from './userAdmin'
 import { canBeRoutedTo } from './workflow'
 
 /* Only activated staff can be given new work; people without an invitation record (legacy) are unchanged. */
@@ -47,6 +47,13 @@ describe('Add Staff with the email of someone not activated', () => {
     expect(validateNewUser(staff, everyone).email).toBeUndefined()
     expect(validateNewUser({ ...staff, email: 'waiting@example.test' }, everyone).email).toBe('email-taken')
     expect(validateNewUser({ ...staff, email: 'legacy@example.test' }, everyone).email).toBe('email-taken')
+  })
+
+  it('right after Cancel invitation, without a reload (the list said "pending" until then)', () => {
+    const before = validateNewUser({ ...staff, email: 'waiting@example.test' }, everyone).email
+    const after = validateNewUser({ ...staff, email: 'waiting@example.test' }, withInvitationCancelled(everyone, 'waiting')).email
+    expect([before, after]).toEqual(['email-taken', undefined])
+    expect(withInvitationCancelled(everyone, 'waiting').filter((user) => user.id !== 'waiting')).toEqual(everyone.filter((user) => user.id !== 'waiting'))
   })
 
   it('never through Add Admin', () => {

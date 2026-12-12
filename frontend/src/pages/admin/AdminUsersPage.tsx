@@ -73,7 +73,7 @@ export function AdminUsersPage() {
   const content = adminEn.usersList
   useDocumentTitle(adminEn.pageTitle.replace('{page}', content.title))
   // Every profile (deactivated ones included); each tab shows its own staff.
-  const { users: everyone } = useUsers()
+  const { users: everyone, markInvitationCancelled } = useUsers()
   const { activeDepartments, getDepartment } = useDepartments()
   const navigate = useNavigate()
   const arrived = (useLocation().state as AdminUsersLocationState | null)?.deleted
@@ -174,10 +174,16 @@ export function AdminUsersPage() {
     refuse(title, reasons)
     if (reason === 'already-activated' || reason === 'cancelled' || reason === 'not-found') void staffInvitations.reload()
   }
+  // A cancelled invitation is marked in the people list too, so Add Staff re-invites them without a reload.
+  const cancelInvitation = async (userId: string) => {
+    const result = await staffInvitations.cancel(userId)
+    if (result.ok) markInvitationCancelled(userId)
+    return result
+  }
   const invitationCell = (user: User, expired: boolean) => ({
     preview: <IconButton label={invitationText.actions.preview.replace('{name}', user.name)} icon={Eye} onClick={() => setPreviewing(user)} />,
     resend: <ResendInvitationButton user={user} expired={expired} resend={staffInvitations.resend} onSent={deleted} onRefused={invitationRefused} />,
-    cancel: <CancelInvitationButton user={user} cancel={staffInvitations.cancel} onCancelled={deleted} onRefused={invitationRefused} />,
+    cancel: <CancelInvitationButton user={user} cancel={cancelInvitation} onCancelled={deleted} onRefused={invitationRefused} />,
   })
   // Always all three, in this order, whatever the status (Resend is disabled while the link works).
   const invitationActions = (user: User, expired: boolean) => {
