@@ -64,11 +64,11 @@ describe('internal review request notifications', () => {
     expect(of('a', sop, 'reviewer-removed')).toEqual([expect.objectContaining({ actorId: 'author', reason: 'Asked someone else' })])
     expect(of('b', sop, 'reviewer-removed')).toEqual([])
   })
-  it('tells the author about each completion and the phase being done, and author and co-authors about a return', () => {
+  it('tells the author and co-authors about each completion (PBI 30) and a return, and the author about the phase being done', () => {
     let sop = accept(accept(start(), 'a'), 'b')
     sop = decideInternalReview(sop, 'a', currentInternalRound(sop)!.id, id(sop, 'a'), 'completed', undefined, env())
     expect(of('author', sop, 'review-completed')).toEqual([expect.objectContaining({ actorId: 'a' })])
-    expect(of('coauthor', sop, 'review-completed')).toEqual([])
+    expect(of('coauthor', sop, 'review-completed')).toEqual([expect.objectContaining({ actorId: 'a' })])
     expect(of('author', sop, 'internal-review-completed')).toEqual([])
     const done = decideInternalReview(sop, 'b', currentInternalRound(sop)!.id, id(sop, 'b'), 'completed', undefined, env())
     expect(of('author', done, 'review-completed')).toHaveLength(2)

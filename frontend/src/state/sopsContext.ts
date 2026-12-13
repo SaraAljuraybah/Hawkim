@@ -42,6 +42,11 @@ export interface SopsStore {
   /** Reviewer: turn the task down with a required reason. */
   declineInternalReview: (sopId: string, roundId: string, assignmentId: string, reason: string) => Promise<void>
   decideInternalReview: (sopId: string, roundId: string, assignmentId: string, decision: 'completed' | 'returned', text?: string) => Promise<void>
+  /** Reviewer, while their request is accepted: a comment on the whole SOP, private until they decide. */
+  addReviewComment: (sopId: string, assignmentId: string, text: string) => Promise<void>
+  /** Reviewer: changes or deletes one of their comments, until they complete or return the review. */
+  editReviewComment: (sopId: string, commentId: string, text: string) => Promise<void>
+  deleteReviewComment: (sopId: string, commentId: string) => Promise<void>
   /** Main author: send the current version to more reviewers (reopens a settled round). */
   addInternalReviewers: (sopId: string, options: SubmitOptions) => Promise<void>
   /** Main author: remove a reviewer from the current round at any time, with a required reason. */

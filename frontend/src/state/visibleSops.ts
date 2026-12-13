@@ -1,5 +1,5 @@
 import type { Sop, User, UserRequest } from '../data/mock/types'
-import { reviewerLostAccess, reviewSopForUser } from '../lib/reviewAccess'
+import { reviewerLostAccess, reviewSopForUser, withoutPrivateReviewComments } from '../lib/reviewAccess'
 import { getSopAccess } from '../lib/sopAccess'
 import { isApprover, isAuthorOrCoAuthor, isReviewer } from '../lib/workflow'
 
@@ -12,7 +12,8 @@ import { isApprover, isAuthorOrCoAuthor, isReviewer } from '../lib/workflow'
 export function visibleSops(sops: Sop[], user: User | null, requests: UserRequest[]): Sop[] {
   if (!user || user.deletedAt) return []
   if (user.permissions.includes('admin')) return sops
-  return sops.flatMap((sop) => {
+  // A reviewer's comments stay with them until they complete or return the review (as the database's read rule).
+  return sops.map((sop) => withoutPrivateReviewComments(sop, user.id)).flatMap((sop) => {
     if (isAuthorOrCoAuthor(sop, user.id) || getSopAccess(sop, user, requests) === 'granted') return [sop]
     // Mirrors the database, so a tab that is behind stops showing it too.
     if (reviewerLostAccess(sop, user)) return []

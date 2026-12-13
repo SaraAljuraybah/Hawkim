@@ -304,8 +304,54 @@ export function decideInternalReview(sop: Sop, actorId: string, roundId: string,
   const comment: SopComment | undefined = trimmed ? { id: id('internal-comment'), authorUserId: actorId, role: 'reviewer', text: trimmed, version: round.version, createdAt: now, reviewRoundId: round.id, reviewAssignmentId: assignmentId } : undefined
   const updated = update(round, assignmentId, { decision, decidedAt: now, ...(comment ? { commentId: comment.id } : {}) })
   const commented = comment ? { ...sop, comments: [...sop.comments, comment] } : sop
-  const events = [event(round, decision === 'returned' ? 'review-changes-requested' : 'review-completed', actorId, { reviewAssignmentId: assignmentId, ...(comment ? { commentId: comment.id } : {}), recipientIds: decision === 'returned' ? [sop.authorId!, ...sop.coAuthorIds] : [sop.authorId!] })]
+  const events = [event(round, decision === 'returned' ? 'review-changes-requested' : 'review-completed', actorId, { reviewAssignmentId: assignmentId, ...(comment ? { commentId: comment.id } : {}), recipientIds: [sop.authorId!, ...sop.coAuthorIds] })]
   return settleRound(commented, updated, events)
+}
+/**
+ * Comments while reviewing (add_review_comment, edit_review_comment, delete_review_comment): the reviewer
+ * of an accepted request adds comments on the whole SOP, on the version under review, and edits or deletes
+ * their own until they complete or return it; then they're locked. Only the reviewer reads them until then
+ * (the database's read rule); the main author and co-authors once the request is completed or returned.
+ */
+export function reviewCommentsOpen(assignment: Pick<InternalReviewerAssignment, 'decision'> | undefined): boolean {
+  return assignment?.decision === 'accepted'
+}
+/** The reviewer's comments written while reviewing this request (not yet locked by a decision when it's accepted). */
+export function reviewerComments(sop: Pick<Sop, 'comments'>, assignment: Pick<InternalReviewerAssignment, 'id' | 'commentId'>): SopComment[] {
+  return sop.comments.filter((comment) => comment.role === 'reviewer' && comment.reviewAssignmentId === assignment.id && comment.id !== assignment.commentId)
+}
+function commentText(text: string): string {
+  const trimmed = text.trim()
+  assert(trimmed && trimmed.length <= REVIEW_TEXT_MAX, 'A comment of up to 1000 characters is required')
+  return trimmed
+}
+function openComment(sop: Sop, actorId: string, commentId: string, env: ReviewEnvironment) {
+  const comment = sop.comments.find((item) => item.id === commentId)
+  assert(comment && comment.role === 'reviewer' && comment.authorUserId === actorId && comment.reviewAssignmentId, 'This comment doesn\'t exist')
+  const round = currentInternalRound(sop)
+  const assignment = round?.assignments.find((person) => person.id === comment.reviewAssignmentId)
+  assert(round && assignment && reviewCommentsOpen(assignment), 'Comments are locked once the review is completed or returned')
+  active(sop, round.id, assignment.id)
+  reviewer(sop, actorId, assignment, env)
+  return comment
+}
+export function addReviewComment(sop: Sop, actorId: string, assignmentId: string, text: string, env: ReviewEnvironment): Sop {
+  const round = currentInternalRound(sop)
+  assert(round, 'This internal review round is no longer open')
+  const { assignment } = active(sop, round.id, assignmentId)
+  reviewer(sop, actorId, assignment, env)
+  assert(reviewCommentsOpen(assignment), 'Accept the review before adding comments')
+  const comment: SopComment = { id: id('internal-comment'), authorUserId: actorId, role: 'reviewer', text: commentText(text), version: round.version, createdAt: new Date().toISOString(), reviewRoundId: round.id, reviewAssignmentId: assignmentId }
+  return { ...sop, comments: [...sop.comments, comment] }
+}
+export function editReviewComment(sop: Sop, actorId: string, commentId: string, text: string, env: ReviewEnvironment): Sop {
+  openComment(sop, actorId, commentId, env)
+  const trimmed = commentText(text)
+  return { ...sop, comments: sop.comments.map((comment) => (comment.id === commentId ? { ...comment, text: trimmed } : comment)) }
+}
+export function deleteReviewComment(sop: Sop, actorId: string, commentId: string, env: ReviewEnvironment): Sop {
+  openComment(sop, actorId, commentId, env)
+  return { ...sop, comments: sop.comments.filter((comment) => comment.id !== commentId) }
 }
 /**
  * The main author removes a reviewer from the current round at any time, whatever their status,

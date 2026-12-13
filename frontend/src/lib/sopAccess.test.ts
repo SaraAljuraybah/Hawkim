@@ -113,15 +113,15 @@ describe('the SOP Directory: their department\'s published SOPs, plus those the 
     expect(workedOn({ ...base, approvers: [{ userId: 'sara', decision: 'approved' }] } as Sop, me)).toBe(true)
   })
 
-  it('follows the database for reviewers (can_view_sop): a request with any status in their own department', () => {
+  it('follows the database for reviewers (can_view_sop): in their own department, unless their latest request was declined, removed, expired or withdrawn', () => {
     for (const decision of DECISIONS) {
-      expect(workedOn({ ...base, departmentId: 'information-technology', internalReviewRounds: round(decision) }, me), decision).toBe(true)
+      expect(workedOn({ ...base, departmentId: 'information-technology', internalReviewRounds: round(decision) }, me), decision).toBe(!['declined', 'removed', 'expired', 'withdrawn'].includes(decision))
     }
   })
 
-  it('and from another department, unless their latest request was declined, removed or expired (reviewer_lost_access)', () => {
+  it('and from another department, by the same rule (reviewer_lost_access)', () => {
     for (const decision of DECISIONS) {
-      expect(workedOn({ ...base, internalReviewRounds: round(decision) }, me), decision).toBe(!['declined', 'removed', 'expired'].includes(decision))
+      expect(workedOn({ ...base, internalReviewRounds: round(decision) }, me), decision).toBe(!['declined', 'removed', 'expired', 'withdrawn'].includes(decision))
     }
     // Only the latest request counts: asked again after declining, they have it again; declining later loses it.
     expect(workedOn({ ...base, internalReviewRounds: rounds('declined', 'pending') }, me)).toBe(true)

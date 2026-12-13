@@ -87,6 +87,21 @@ export async function declineReview(requestId: string, reason: string): Promise<
   await call('decline_review', { p_request_id: requestId, p_reason: reason })
 }
 
+/** Reviewer, while their request is accepted: adds a comment on the whole SOP (only they read it until they decide). */
+export async function addReviewComment(requestId: string, text: string): Promise<void> {
+  await call('add_review_comment', { p_request_id: requestId, p_text: text })
+}
+
+/** Reviewer: changes one of their comments, until they complete or return the review. */
+export async function editReviewComment(commentId: string, text: string): Promise<void> {
+  await call('edit_review_comment', { p_comment_id: commentId, p_text: text })
+}
+
+/** Reviewer: deletes one of their comments, until they complete or return the review. */
+export async function deleteReviewComment(commentId: string): Promise<void> {
+  await call('delete_review_comment', { p_comment_id: commentId })
+}
+
 /** Reviewer: completes the review (optional comments) or returns it (required comments). */
 export async function decideReview(requestId: string, decision: 'completed' | 'returned', text: string | undefined): Promise<void> {
   await call('decide_review', { p_request_id: requestId, p_decision: decision, p_text: text?.trim() || null })

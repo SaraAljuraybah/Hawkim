@@ -9,7 +9,7 @@ import { RequestExpiredError, RequestNotResendableError } from '../lib/internalR
 import { PER_REVIEWER_RESPONSE_ACTIVE } from '../lib/internalReviewStatus'
 import { ReviewDeadlineUnavailableError } from '../lib/reviewDeadline'
 import { ResponseNotAvailableError } from '../lib/reviewRequestRows'
-import { acceptInternalReview, addInternalReviewers, changeInternalReviewDeadline, decideInternalReview, declineInternalReview, resendInternalReview, nextExpiryAt, removeInternalReviewer, sendNewVersionForReview, startInternalReview, expireUnanswered } from '../lib/internalReview'
+import { acceptInternalReview, addInternalReviewers, addReviewComment, changeInternalReviewDeadline, decideInternalReview, declineInternalReview, deleteReviewComment, editReviewComment, resendInternalReview, nextExpiryAt, removeInternalReviewer, sendNewVersionForReview, startInternalReview, expireUnanswered } from '../lib/internalReview'
 import { useDepartments } from './departmentsContext'
 import * as workflow from '../lib/workflow'
 import { fileTypeOf } from '../lib/prototypeFiles'
@@ -392,6 +392,21 @@ export function SopsProvider({ children, initialSops = NO_SOPS }: { children: Re
       decideInternalReview: async (id, roundId, assignmentId, decision, text) => {
         decideInternalReview(current(id), userId, roundId, assignmentId, decision, text, environment)
         await refreshIfExpired(id, async () => (await reviewService()).decideReview(assignmentId, decision, text))
+        await refresh(id)
+      },
+      addReviewComment: async (id, assignmentId, text) => {
+        addReviewComment(current(id), userId, assignmentId, text, environment)
+        await refreshIfExpired(id, async () => (await reviewService()).addReviewComment(assignmentId, text.trim()))
+        await refresh(id)
+      },
+      editReviewComment: async (id, commentId, text) => {
+        editReviewComment(current(id), userId, commentId, text, environment)
+        await refreshIfExpired(id, async () => (await reviewService()).editReviewComment(commentId, text.trim()))
+        await refresh(id)
+      },
+      deleteReviewComment: async (id, commentId) => {
+        deleteReviewComment(current(id), userId, commentId, environment)
+        await refreshIfExpired(id, async () => (await reviewService()).deleteReviewComment(commentId))
         await refresh(id)
       },
       addInternalReviewers: async (id, options) => {

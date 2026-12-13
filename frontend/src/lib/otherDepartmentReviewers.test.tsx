@@ -185,9 +185,9 @@ describe('losing access', () => {
     expect(visibleSops([again], user('o1'), [])).toHaveLength(1)
   })
 
-  it('keeps a same-department reviewer\'s access as it was', () => {
+  it('takes a same-department reviewer\'s access away too (PBI 30)', () => {
     const sop = start(['h1', 'h2'])
-    expect(reviewerLostAccess(declineInternalReview(sop, 'h1', round(sop).id, request(sop, 'h1').id, 'Busy', env()), user('h1'))).toBe(false)
+    expect(reviewerLostAccess(declineInternalReview(sop, 'h1', round(sop).id, request(sop, 'h1').id, 'Busy', env()), user('h1'))).toBe(true)
   })
 
   it('still tells them through their closed requests, with no SOP link', () => {

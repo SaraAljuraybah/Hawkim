@@ -402,9 +402,10 @@ describe('identity isolation with the database services (stand-in database, no n
     expect(expired.timeline.filter((event) => event.type === 'review-expired')).toEqual([
       expect.objectContaining({ actorId: 'system', reviewAssignmentId: round.assignments[0].id, createdAt: deadline }),
     ])
+    // PBI 30: an expired request takes the SOP away from its reviewer, whatever their department.
     store = await signIn(fixture.people[1])
-    expect(currentInternalRound(store.sops[0])!.assignments[0].decision).toBe('expired')
-    await expect(store.acceptInternalReview('expiring', round.id, round.assignments[0].id)).rejects.toThrow(/expired/)
+    expect(store.sops.find((sop) => sop.id === 'expiring')).toBeUndefined()
+    await expect(store.acceptInternalReview('expiring', round.id, round.assignments[0].id)).rejects.toThrow()
   })
 
   it('does not permit a Reviewer to independently add or route reviewers', async () => {

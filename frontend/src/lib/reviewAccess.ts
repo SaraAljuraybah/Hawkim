@@ -11,13 +11,37 @@ const HISTORICAL_REVIEW_PROJECTION = Symbol('hawkim.historical-review-projection
 type ReviewProjection = Sop & { [HISTORICAL_REVIEW_PROJECTION]?: true }
 
 /**
- * An other-department reviewer whose latest request on the SOP was declined, removed or expired:
- * they lose every version until they are asked again. Same-department reviewers keep their access.
+ * A reviewer whose latest request on the SOP was declined, removed, expired or withdrawn, whatever their
+ * department: they lose the SOP until they are asked again (reviewer_lost_access).
  */
-export function reviewerLostAccess(sop: Pick<Sop, 'departmentId' | 'internalReviewRounds'>, user: Pick<User, 'id' | 'departmentId'>): boolean {
-  if (user.departmentId === sop.departmentId) return false
+export function reviewerLostAccess(sop: Pick<Sop, 'internalReviewRounds'>, user: Pick<User, 'id'>): boolean {
   const latest = sop.internalReviewRounds?.flatMap((round) => round.assignments).filter((request) => request.userId === user.id).at(-1)
-  return latest?.decision === 'declined' || latest?.decision === 'removed' || latest?.decision === 'expired'
+  return latest?.decision === 'declined' || latest?.decision === 'removed' || latest?.decision === 'expired' || latest?.decision === 'withdrawn'
+}
+
+/**
+ * Whether the reviewer can open this version's file (can_view_version): only with a request in its
+ * round that is accepted, or after they completed or returned it. A pending reviewer sees the SOP's
+ * details and their request, not the file. Anyone who isn't an internal reviewer of the version: true.
+ */
+export function reviewerCanOpenFile(sop: Pick<Sop, 'internalReviewRounds'>, userId: string, version: string): boolean {
+  const own = (sop.internalReviewRounds ?? []).filter((round) => round.version === version).flatMap((round) => round.assignments).filter((request) => request.userId === userId)
+  if (!own.length) return true
+  return own.some((request) => request.decision === 'accepted' || request.decision === 'completed' || request.decision === 'returned')
+}
+
+/**
+ * A reviewer's comments (can_read_reviewer_comment): their writer reads them; the main author and
+ * co-authors once that review was completed or returned; nobody else (other reviewers never).
+ */
+export function withoutPrivateReviewComments(sop: Sop, userId: string): Sop {
+  const decided = new Set((sop.internalReviewRounds ?? []).flatMap((round) => round.assignments)
+    .filter((request) => [request.decision, request.decisionBeforeRemoval].some((decision) => decision === 'completed' || decision === 'returned'))
+    .map((request) => request.id))
+  const authoring = sop.authorId === userId || sop.coAuthorIds.includes(userId)
+  const hidden = (comment: Sop['comments'][number]) => comment.role === 'reviewer' && !!comment.reviewAssignmentId
+    && comment.authorUserId !== userId && !(authoring && decided.has(comment.reviewAssignmentId))
+  return sop.comments.some(hidden) ? { ...sop, comments: sop.comments.filter((comment) => !hidden(comment)) } : sop
 }
 
 /** A reviewer-facing view; historical membership never authorizes a newer file. */

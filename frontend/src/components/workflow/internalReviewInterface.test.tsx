@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import type { Sop, User } from '../../data/mock/types'
-import { acceptInternalReview, currentInternalRound, decideInternalReview, declineInternalReview, expireUnanswered, removeInternalReviewer, sendNewVersionForReview, startInternalReview } from '../../lib/internalReview'
+import { acceptInternalReview, addReviewComment, currentInternalRound, decideInternalReview, declineInternalReview, deleteReviewComment, editReviewComment, expireUnanswered, removeInternalReviewer, sendNewVersionForReview, startInternalReview } from '../../lib/internalReview'
+import { reviewerCanOpenFile, withoutPrivateReviewComments } from '../../lib/reviewAccess'
 import { endOfRiyadhDay } from '../../lib/riyadhWorkingDays'
 import { uploadVersion } from '../../lib/workflow'
 import { reviewTasks } from '../../lib/reviews'
@@ -267,7 +268,9 @@ describe('historical review pages cannot reveal a later unassigned version', () 
     expect(currentInternalRound(fixture.sop)!.assignments.map((assignment) => assignment.userId)).toEqual(['reviewer-b'])
     fixture.userId = 'reviewer-a'
     const detail = render(<ReviewPage />)
-    expect(detail).toContain('test.pdf')
+    // PBI 30: removed before accepting, so never the file (the database also takes the SOP away).
+    expect(detail).not.toContain('test.pdf')
+    expect(detail).not.toContain(internalReviewEn.fileAfterAccepting)
     expect(detail).toContain('Removed')
     expect(detail).not.toContain('private-revision')
     expect(detail).not.toContain('/private-v2')
@@ -282,8 +285,12 @@ describe('historical review pages cannot reveal a later unassigned version', () 
     expect(report).not.toContain('value="2"')
     expect(report).not.toContain('Private v2 guideline')
     fixture.userId = 'reviewer-b'
-    expect(render(<ReviewPage />)).toContain('>Accept Review<')
-    // v2's file is offered to the new reviewer (its Word preview, named for v2).
+    const pending = render(<ReviewPage />)
+    expect(pending).toContain('>Accept Review<')
+    // PBI 30: pending, so no file yet; accepted, v2's file (its Word preview, named for v2).
+    expect(pending).not.toContain('(Word document preview)')
+    expect(pending).toContain(internalReviewEn.fileAfterAccepting)
+    fixture.sop = accept(fixture.sop, 'reviewer-b')
     expect(render(<ReviewPage />)).toMatch(/aria-label="[^"]*\(Word document preview\)"/)
     expect(JSON.stringify(fixture.sop.internalReviewRounds!.slice(0, -1))).toBe(history)
   })
@@ -362,5 +369,80 @@ describe("author's SOP page layout", () => {
     expect(author).not.toContain('Internal Review Requests')
     fixture.userId = 'reviewer-a'
     expect(render(<ReviewPage />)).toMatch(heading('Internal Review Requests'))
+  })
+})
+
+describe('PBI 30: what a reviewer sees, and comments while reviewing', () => {
+  const requestOf = (sop: Sop, userId: string) => currentInternalRound(sop)!.assignments.find((item) => item.userId === userId)!
+  const fileOpen = (sop: Sop, userId: string) => reviewerCanOpenFile(sop, userId, '1')
+
+  it('shows a pending reviewer the SOP and their request, not the file, the compliance result or the comments', () => {
+    fixture.sop = start()
+    fixture.userId = 'reviewer-a'
+    const html = render(<ReviewPage />)
+    expect(html).toContain('>Accept Review<')
+    expect(html).toContain('Internal review fixture')
+    expect(html).toContain(internalReviewEn.fileAfterAccepting)
+    expect(html).not.toContain('test.pdf')
+    expect(html).not.toContain('id="compliance-title"')
+    expect(html).not.toContain('id="comments-title"')
+  })
+
+  it('opens the file while accepted and keeps it after Complete or Return, never after Decline or removal', () => {
+    const sop = start()
+    expect(fileOpen(sop, 'reviewer-a')).toBe(false)
+    expect(fileOpen(accept(sop, 'reviewer-a'), 'reviewer-a')).toBe(true)
+    expect(fileOpen(decide(sop, 'reviewer-a', 'completed'), 'reviewer-a')).toBe(true)
+    expect(fileOpen(decide(sop, 'reviewer-a', 'returned', 'Fix it'), 'reviewer-a')).toBe(true)
+    const round = currentInternalRound(sop)!
+    expect(fileOpen(declineInternalReview(sop, 'reviewer-a', round.id, requestOf(sop, 'reviewer-a').id, 'Busy', environment()), 'reviewer-a')).toBe(false)
+    expect(fileOpen(removeInternalReviewer(accept(sop, 'reviewer-a'), 'author', round.id, requestOf(sop, 'reviewer-a').id, 'Not needed', environment()), 'reviewer-a')).toBe(false)
+    expect(fileOpen(sop, 'author')).toBe(true)
+    fixture.sop = accept(sop, 'reviewer-a')
+    fixture.userId = 'reviewer-a'
+    const html = render(<ReviewPage />)
+    expect(html).toContain('test.pdf')
+    expect(html).not.toContain(internalReviewEn.fileAfterAccepting)
+  })
+
+  it('lets an accepted reviewer add, edit and delete their own comments, private until they decide, then locked', () => {
+    const env = environment()
+    const pending = start()
+    expect(() => addReviewComment(pending, 'reviewer-a', requestOf(pending, 'reviewer-a').id, 'Too early', env)).toThrow(/Accept the review/)
+    let sop = accept(start(), 'reviewer-a')
+    const id = requestOf(sop, 'reviewer-a').id
+    expect(() => addReviewComment(sop, 'reviewer-a', id, '   ', env)).toThrow(/1000 characters/)
+    expect(() => addReviewComment(sop, 'reviewer-a', id, 'x'.repeat(1001), env)).toThrow(/1000 characters/)
+    expect(() => addReviewComment(sop, 'reviewer-b', id, 'Not mine', env)).toThrow()
+    sop = addReviewComment(sop, 'reviewer-a', id, '  Point one  ', env)
+    sop = addReviewComment(sop, 'reviewer-a', id, 'Point two', env)
+    const [first, second] = sop.comments
+    expect(first).toMatchObject({ text: 'Point one', role: 'reviewer', version: '1', reviewAssignmentId: id })
+    expect(() => editReviewComment(sop, 'reviewer-b', first.id, 'Mine now', env)).toThrow(/doesn't exist/)
+    sop = editReviewComment(sop, 'reviewer-a', first.id, ' Point one, edited ', env)
+    sop = deleteReviewComment(sop, 'reviewer-a', second.id, env)
+    expect(sop.comments.map((comment) => comment.text)).toEqual(['Point one, edited'])
+
+    // Only the reviewer, until they decide.
+    expect(withoutPrivateReviewComments(sop, 'reviewer-a').comments).toHaveLength(1)
+    for (const other of ['author', 'coauthor', 'reviewer-b']) expect(withoutPrivateReviewComments(sop, other).comments).toEqual([])
+    fixture.sop = sop
+    fixture.userId = 'reviewer-a'
+    const html = render(<ReviewPage />)
+    expect(html).toContain('>' + internalReviewEn.reviewerComments.title + '<')
+    expect(html).toContain('>' + internalReviewEn.reviewerComments.add + '<')
+    expect(html).toContain('aria-label="Edit your comment from')
+    expect(html.split('Point one, edited').length - 1).toBe(1)
+
+    // Completed: locked, and the main author and co-authors read them.
+    const decided = decide(sop, 'reviewer-a', 'completed', 'All good')
+    expect(() => editReviewComment(decided, 'reviewer-a', first.id, 'Later', env)).toThrow(/locked/)
+    expect(() => deleteReviewComment(decided, 'reviewer-a', first.id, env)).toThrow(/locked/)
+    for (const reader of ['author', 'coauthor']) expect(withoutPrivateReviewComments(decided, reader).comments.map((comment) => comment.text)).toEqual(['Point one, edited', 'All good'])
+    expect(withoutPrivateReviewComments(decided, 'reviewer-b').comments).toEqual([])
+    fixture.sop = decided
+    const after = render(<ReviewPage />)
+    expect(after).not.toContain('>' + internalReviewEn.reviewerComments.add + '<')
+    expect(after).toContain('Point one, edited')
   })
 })

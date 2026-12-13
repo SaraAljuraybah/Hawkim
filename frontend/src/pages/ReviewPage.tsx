@@ -4,9 +4,10 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CircleCheck, Download, FileText, LoaderCircle } from 'lucide-react'
 import { ComplianceSummary, SampleBanner } from '../components/compliance/ComplianceSummary'
 import { InternalReviewActions } from '../components/reviews/InternalReviewActions'
+import { ReviewerComments } from '../components/reviews/ReviewerComments'
 import { InternalReviewPanel } from '../components/workflow/InternalReviewPanel'
 import { internalReviewEn } from '../content/internalReview.en'
-import { currentInternalRound, isInternalReviewPending } from '../lib/internalReview'
+import { currentInternalRound, isInternalReviewPending, reviewCommentsOpen, reviewerComments } from '../lib/internalReview'
 import { latestAssignmentOf } from '../lib/internalReviewStatus'
 import { ReviewFlowActions } from '../components/reviews/ReviewFlowActions'
 import { CommentDialog } from '../components/reviews/ReviewDialogs'
@@ -32,7 +33,7 @@ import { checkRequired, complianceScore, currentCheck, verdictOf } from '../lib/
 import { sopFileLabel, sopVersionDownloadName } from '../lib/sopPresentation'
 import { formatReviewDateTime as formatDateTime } from '../lib/format'
 import { reviewCompliancePath } from '../lib/routes'
-import { reviewSopForUser } from '../lib/reviewAccess'
+import { reviewerCanOpenFile, reviewSopForUser } from '../lib/reviewAccess'
 import { downloadFileAs } from '../services/files'
 import { activeApprovalSubmission, currentDueAt, currentReviewer, isOverdue, latestReturn, pendingPeople } from '../lib/workflow'
 import { useDepartments } from '../state/departmentsContext'
@@ -88,10 +89,12 @@ export function ReviewPage() {
 
 function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
   const text = reviewsEn.page
-  const fileUrl = useFileUrl(sop)
   const workflow = sopWorkflowEn
   const store = useSops()
   const user = useCurrentUser()
+  // A pending reviewer sees what they need to decide, not the file (can_view_version).
+  const fileAllowed = reviewerCanOpenFile(sop, user.id, sop.version)
+  const fileUrl = useFileUrl(fileAllowed ? sop : undefined)
   const { nameOf } = useUsers()
   const { nameOf: departmentName, departments } = useDepartments()
 
@@ -112,6 +115,8 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
   const approvalPhase = !internalRound || !!approvalSubmission
   const approvalPermission = !internalRound || !user.deletedAt && !user.permissions.includes('admin') && user.permissions.includes('approver')
   const canReview = !historical && (internalRound ? isInternalReviewPending(sop, user.id) : sop.status === 'in-review' && currentReviewer(sop)?.userId === user.id)
+  // Comments while reviewing: their accepted request in the open round (locked once they decide).
+  const commenting = !!internalRound && canReview && !!ownRequest && reviewCommentsOpen(ownRequest)
   const canApprove = !historical && approvalPhase && approvalPermission && sop.status === 'in-approval' && approver?.decision === 'pending'
   const canPublish = !historical && approvalPhase && approvalPermission && sop.status === 'approved' && !!approver
 
@@ -302,7 +307,7 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
         </Section>
 
         {/* Compliance (read-only), only where the GVP guideline applies */}
-        {checkRequired(sop, departments) && <Section id="compliance-title" title={text.compliance.title}>
+        {fileAllowed && checkRequired(sop, departments) && <Section id="compliance-title" title={text.compliance.title}>
           <SampleBanner text={complianceEn.sampleBanner} />
           <div className="mt-4">
             {check?.status === 'completed' ? (
@@ -337,7 +342,10 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
       </div>
 
       {/* Current file: the PDF inline; a download for files uploaded in this session; the name only for samples */}
-      <Section id="file-title" title={text.file.title} className="mt-6">
+      {!fileAllowed && ownRequest?.decision === 'pending' && <Section id="file-title" title={text.file.title} className="mt-6">
+        <p className="text-sm text-text-gray">{internalReviewEn.fileAfterAccepting}</p>
+      </Section>}
+      {fileAllowed && <Section id="file-title" title={text.file.title} className="mt-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-maroon/[0.07] text-maroon">
@@ -379,11 +387,13 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
             />
           </div>
         )}
-      </Section>
+      </Section>}
 
-      <Section id="comments-title" title={workflow.comments.title} className="mt-6">
-        <CommentList sop={sop} content={workflow} />
-      </Section>
+      {fileAllowed && <Section id="comments-title" title={workflow.comments.title} className="mt-6">
+        {commenting && ownRequest && <ReviewerComments sop={sop} request={ownRequest} />}
+        {/* Their comments while reviewing are listed (with Edit and Delete) above, not twice. */}
+        <CommentList sop={commenting && ownRequest ? { ...sop, comments: sop.comments.filter((comment) => !reviewerComments(sop, ownRequest).includes(comment)) } : sop} content={workflow} />
+      </Section>}
 
       <Section id="timeline-title" title={workflow.timeline.title} className="mt-6">
         <ReviewTimelineTable sop={sop} content={workflow} />

@@ -30,8 +30,8 @@ export function getSopAccess(
 /**
  * Whether the user worked on the SOP: its main author, a co-author, a reviewer, or an approver who approved it.
  * A reviewer is anyone asked to review it (any request, any version, any round, whatever its status), unless
- * they lost access: from another department, with their latest request declined, removed or expired. That is
- * the database's rule (can_view_sop and reviewer_lost_access, 20261116180000 and 20261102130000).
+ * they lost access: their latest request declined, removed, expired or withdrawn, whatever their department. That
+ * is the database's rule (can_view_sop and reviewer_lost_access, 20261116180000 and 20261213120000).
  * Approvals aren't saved in the database yet, so approvers count only where this browser has them.
  */
 export function workedOn(

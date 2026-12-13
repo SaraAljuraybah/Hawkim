@@ -46,6 +46,21 @@ export const internalReviewEn = {
     returned: 'Returned to the author.', reviewCompleted: 'Review completed.',
     inProgress: 'In Progress', completed: 'Your review is complete.',
   },
+  /** Comments while reviewing (PBI 30): private to the reviewer until they complete or return the review. */
+  reviewerComments: {
+    title: 'Your Comments',
+    help: 'Only you can see these until you complete or return the review. You can edit or delete them until then.',
+    empty: "You haven't added any comments yet.",
+    add: 'Add Comment', edit: 'Edit', delete: 'Delete',
+    editFor: 'Edit your comment from {date}', deleteFor: 'Delete your comment from {date}',
+    addTitle: 'Add a Comment', editTitle: 'Edit Comment',
+    label: 'Comment', required: 'Enter a comment.',
+    save: 'Save', cancel: 'Cancel',
+    deleteTitle: 'Delete This Comment?', deleteHelp: "This can't be undone.", deleting: 'Deleting…',
+    added: 'Comment added.', saved: 'Comment saved.', deleted: 'Comment deleted.',
+  },
+  /** In place of the file, while the reviewer's request is pending. */
+  fileAfterAccepting: 'Accept the review to open the SOP file.',
   lostAccess: {
     title: 'No Access', text: 'You no longer have access to this SOP.', logoAlt: 'Hawkim',
     back: { label: 'Back to My Reviews', href: '/reviews' },
