@@ -24,6 +24,9 @@ const RELEASE_1_TIMELINE_TYPES: readonly TimelineEventType[] = [
   // Their reasons open from the Preview eye (ReviewTimelineTable reasonPreview).
   'reviewer-removed',
   'review-declined',
+  // Sprint 3 (PBI 33): a completion and a return, with their comment.
+  'review-completed',
+  'review-changes-requested',
 ]
 
 /** The events a release-scoped timeline shows (see RELEASE_1_TIMELINE_ONLY). */

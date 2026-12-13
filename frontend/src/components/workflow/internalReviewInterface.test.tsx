@@ -6,7 +6,7 @@ import type { Sop, User } from '../../data/mock/types'
 import { acceptInternalReview, acceptReviewExtension, addReviewComment, rejectReviewExtension, requestReviewExtension, currentInternalRound, decideInternalReview, declineInternalReview, deleteReviewComment, editReviewComment, expireUnanswered, removeInternalReviewer, sendNewVersionForReview, startInternalReview } from '../../lib/internalReview'
 import { reviewerCanOpenFile, withoutPrivateReviewComments } from '../../lib/reviewAccess'
 import { endOfRiyadhDay } from '../../lib/riyadhWorkingDays'
-import { uploadVersion } from '../../lib/workflow'
+import { addResponse, uploadVersion } from '../../lib/workflow'
 import { reviewTasks } from '../../lib/reviews'
 import { deriveNotifications } from '../../lib/notifications'
 import { internalReviewEn } from '../../content/internalReview.en'
@@ -130,7 +130,7 @@ describe('internal parallel review across transitions and detail views', () => {
   it('keeps decision comments out of the Reviewers table, and in the author page timeline', () => {
     fixture.sop = decide(decide(start(), 'reviewer-a', 'completed', 'All sections are clear'), 'reviewer-b', 'returned', 'Revise the safety section')
     const author = render(<SopWorkflowPage />)
-    const panel = author.slice(author.indexOf('id="internal-review-title"'), author.indexOf(sopWorkflowEn.timeline.title))
+    const panel = author.slice(author.indexOf('id="internal-review-title"'), author.indexOf('id="comments-title"'))
     expect(panel).toContain('Version 1 (Current)')
     for (const text of ['Request sent ', 'Decision submitted ', 'All sections are clear', 'Revise the safety section']) expect(panel).not.toContain(text)
     const events = sopWorkflowEn.timeline.events
@@ -508,5 +508,73 @@ describe('PBI 31 and 32: extension requests', () => {
     fixture.sop = accepted
     fixture.userId = 'reviewer-a'
     expect(render(<ReviewPage />)).toContain('The author accepted your request. Your review deadline is now')
+  })
+})
+
+describe('PBI 33: the author reads and replies to reviewer comments', () => {
+  const requestOf = (sop: Sop, userId: string) => currentInternalRound(sop)!.assignments.find((item) => item.userId === userId)!
+  /** reviewer-a completes with only comments written while reviewing; reviewer-b returns with a comment. */
+  const reviewed = () => {
+    let sop = accept(start(), 'reviewer-a')
+    sop = addReviewComment(sop, 'reviewer-a', requestOf(sop, 'reviewer-a').id, 'First line\nSecond line', environment())
+    sop = decideInternalReview(sop, 'reviewer-a', currentInternalRound(sop)!.id, requestOf(sop, 'reviewer-a').id, 'completed', undefined, environment())
+    return decide(sop, 'reviewer-b', 'returned', 'Revise the safety section')
+  }
+
+  it('shows a Comments section with each comment the author may read, by version, keeping line breaks', () => {
+    fixture.sop = withoutPrivateReviewComments(reviewed(), 'author')
+    fixture.userId = 'author'
+    const page = render(<SopWorkflowPage />)
+    const comments = page.slice(page.indexOf('id="comments-title"'), page.indexOf('id="timeline-title"'))
+    expect(comments).toContain('>' + sopWorkflowEn.comments.title + '<')
+    expect(comments).toContain('First line\nSecond line')
+    expect(comments).toContain('Revise the safety section')
+    expect(comments).toContain('whitespace-pre-wrap')
+    expect(comments).toContain('Reviewer Alpha')
+    expect(comments).toContain('>' + sopWorkflowEn.comments.versionHeading.replace('{version}', '1') + '<')
+  })
+
+  it("never shows an accepted reviewer's private comments to the author", () => {
+    let sop = accept(start(), 'reviewer-a')
+    sop = addReviewComment(sop, 'reviewer-a', requestOf(sop, 'reviewer-a').id, 'Still private', environment())
+    fixture.sop = withoutPrivateReviewComments(sop, 'author')
+    fixture.userId = 'author'
+    expect(render(<SopWorkflowPage />)).not.toContain('Still private')
+  })
+
+  it('offers Reply to Everyone in the header and one Reply per reviewer, to the main author and co-authors', () => {
+    fixture.sop = withoutPrivateReviewComments(reviewed(), 'author')
+    for (const userId of ['author', 'coauthor']) {
+      fixture.userId = userId
+      const page = render(<SopWorkflowPage />)
+      expect(page).toContain('>' + sopWorkflowEn.comments.replyAll + '</button>')
+      expect(page.match(/aria-label="Reply to Reviewer Alpha"/g)).toHaveLength(1)
+      expect(page.match(/aria-label="Reply to Reviewer Beta"/g)).toHaveLength(1)
+    }
+  })
+
+  it('offers no reply once the SOP is published', () => {
+    fixture.sop = { ...withoutPrivateReviewComments(reviewed(), 'author'), status: 'published' }
+    fixture.userId = 'author'
+    const page = render(<SopWorkflowPage />)
+    expect(page).not.toContain('>' + sopWorkflowEn.comments.replyAll + '</button>')
+    expect(page).not.toContain('aria-label="Reply to Reviewer')
+  })
+
+  it('replies to one reviewer who left only comments while reviewing, once they decided', () => {
+    const sop = reviewed()
+    const replied = addResponse(sop, 'coauthor', 'Thanks, fixed', requestOf(sop, 'reviewer-a').id)
+    expect(replied.timeline.at(-1)).toMatchObject({ type: 'response', recipientIds: ['reviewer-a'], note: 'Thanks, fixed' })
+    let accepted = accept(start(), 'reviewer-a')
+    accepted = addReviewComment(accepted, 'reviewer-a', requestOf(accepted, 'reviewer-a').id, 'Draft', environment())
+    expect(() => addResponse(accepted, 'author', 'Too early', requestOf(accepted, 'reviewer-a').id)).toThrow('This reviewer left no comments to respond to')
+  })
+
+  it("lists Review completed and Returned with comments on the author's Review Timeline", () => {
+    fixture.sop = withoutPrivateReviewComments(reviewed(), 'author')
+    fixture.userId = 'author'
+    const page = render(<SopWorkflowPage />)
+    const timeline = page.slice(page.indexOf('id="timeline-title"'))
+    for (const label of [sopWorkflowEn.timeline.events['review-completed'], sopWorkflowEn.timeline.events['review-changes-requested']]) expect(timeline).toContain('>' + label + '<')
   })
 })

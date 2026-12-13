@@ -1,6 +1,6 @@
 import type { InternalReviewerAssignment, InternalReviewRound, Sop, TimelineEvent } from '../data/mock/types'
 import { latestAssignmentOf, PER_REVIEWER_RESPONSE_ACTIVE } from './internalReviewStatus'
-import { responseRecipients } from './workflow'
+import { hasReadableReviewerComments, responseRecipients } from './workflow'
 
 /** The database refused a response to this request: another tab removed the reviewer, say (this tab didn't know yet). */
 export class ResponseNotAvailableError extends Error {}
@@ -69,13 +69,13 @@ export function requestResponseRecipients(sop: Sop, request: InternalReviewerAss
 }
 
 /**
- * Whether this request's comments dialog offers Response: its reviewer wrote a comment (returned,
- * or completed with one) and wasn't removed, the SOP isn't published, and the reviewer would
+ * Whether the author can reply to this request's reviewer alone: the reviewer wrote a comment the author
+ * can read (a decision comment, or comments while reviewing once completed or returned) and wasn't removed, the SOP isn't published, and the reviewer would
  * receive the response. Only the author and co-authors reach this dialog.
  */
 export function canRespondToRequest(sop: Sop, request: InternalReviewerAssignment): boolean {
   return sop.status !== 'published' && request.decision !== 'removed' &&
-    sop.comments.some((comment) => comment.id === request.commentId) &&
+    (sop.comments.some((comment) => comment.id === request.commentId) || !request.commentId && hasReadableReviewerComments(sop, request)) &&
     requestResponseRecipients(sop, request).includes(request.userId)
 }
 

@@ -944,6 +944,10 @@ export interface SopWorkflowContent {
     empty: string
     /** `{version}` is replaced. */
     versionHeading: string
+    /** PBI 33: the section header's reply to everyone, and the reply under one reviewer's comments (`{name}`). */
+    replyAll: string
+    reply: string
+    replyTo: string
   }
   timeline: {
     title: string

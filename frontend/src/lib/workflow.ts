@@ -415,6 +415,17 @@ export function responseRecipients(sop: Sop): string[] {
   return [...new Set(sop.comments.filter((comment) => time(comment.createdAt) >= roundStart).map((comment) => comment.authorUserId))]
 }
 
+/**
+ * Whether the author can read something this reviewer wrote on the request (respond_to_comments'
+ * one-to-one rule, 20261213140000): a decision comment, or, once the request is completed or returned,
+ * comments written while reviewing.
+ */
+export function hasReadableReviewerComments(sop: Pick<Sop, 'comments'>, request: Pick<InternalReviewerAssignment, 'id' | 'commentId' | 'decision'>): boolean {
+  if (request.commentId) return true
+  return (request.decision === 'completed' || request.decision === 'returned') &&
+    sop.comments.some((comment) => comment.role === 'reviewer' && comment.reviewAssignmentId === request.id)
+}
+
 /** Who uploaded a version (a version without a recorded uploader counts as the main author's). */
 export function uploaderOf(sop: Sop, version: SopVersion): string | undefined {
   return version.uploadedById ?? sop.authorId
@@ -759,7 +770,7 @@ export function addResponse(sop: Sop, actorId: string, text: string, requestId?:
   const request = round?.assignments.find((item) => item.id === requestId)
   assert(!requestId || !!request, 'There are no comments to respond to')
   assert(!request || request.decision !== 'removed', "This reviewer was removed from the review, so they can't receive a response")
-  assert(!request || !!request.commentId, 'This reviewer left no comments to respond to')
+  assert(!request || hasReadableReviewerComments(sop, request), 'This reviewer left no comments to respond to')
   const recipientIds = request ? [request.userId] : responseRecipients(sop)
   assert(recipientIds.length > 0, 'There are no comments to respond to')
   const response = event(sop, 'response', actorId, { recipientIds, note: trimmed, ...(request ? { reviewAssignmentId: request.id } : {}) })

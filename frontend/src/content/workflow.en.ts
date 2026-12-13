@@ -180,6 +180,9 @@ export const sopWorkflowEn: SopWorkflowContent = {
     title: 'Comments',
     empty: 'No comments yet.',
     versionHeading: 'v{version}',
+    replyAll: 'Reply to Everyone',
+    reply: 'Reply',
+    replyTo: 'Reply to {name}',
   },
 
   timeline: {

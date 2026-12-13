@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { SopWorkflowContent } from '../../content/types'
+import { ResponseNotAvailableError } from '../../lib/reviewRequestRows'
 import { RESPONSE_MAX } from '../../lib/workflow'
 import { FormDialog } from '../ui/FormDialog'
 import { TextAreaField } from '../ui/TextAreaField'
@@ -14,7 +15,10 @@ interface ResponseDialogProps {
   onClose: () => void
 }
 
-/** Response: the author or a co-author replies to the latest round of comments (required, up to 1000 characters). */
+/**
+ * Response: the author or a co-author replies to the latest round of comments, or to one reviewer. The field
+ * works like the other justifications: required, trimmed, at most 1000 characters, checked on submit.
+ */
 export function ResponseDialog({ content, recipients, onSubmit, onClose }: ResponseDialogProps) {
   const text = content.response
   const [response, setResponse] = useState('')
@@ -37,8 +41,8 @@ export function ResponseDialog({ content, recipients, onSubmit, onClose }: Respo
         }
         try {
           await onSubmit(response.trim())
-        } catch {
-          flushSync(() => setError(text.failed))
+        } catch (caught) {
+          flushSync(() => setError(caught instanceof ResponseNotAvailableError ? text.unavailable : text.failed))
           fieldRef.current?.focus()
           return false
         }
@@ -47,11 +51,11 @@ export function ResponseDialog({ content, recipients, onSubmit, onClose }: Respo
       <TextAreaField
         ref={fieldRef}
         name="response"
-        rows={5}
+        rows={4}
         label={text.label}
         required
+        requiredMark
         maxLength={RESPONSE_MAX}
-        counter={text.counter.replace('{count}', String(response.length)).replace('{max}', String(RESPONSE_MAX))}
         value={response}
         error={error}
         onChange={(event) => {

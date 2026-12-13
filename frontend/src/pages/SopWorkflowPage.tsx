@@ -13,6 +13,7 @@ import { GuidelineUnavailableDialog } from '../components/workflow/GuidelineUnav
 import { InternalReviewPanel } from '../components/workflow/InternalReviewPanel'
 import { PeopleList } from '../components/workflow/PeopleList'
 import { personWithRole } from '../components/workflow/people'
+import { CommentList } from '../components/workflow/CommentList'
 import { PreviewDialog } from '../components/workflow/PreviewDialog'
 import { MetaLine } from '../components/ui/MetaLine'
 import { ResponseDialog } from '../components/workflow/ResponseDialog'
@@ -30,12 +31,12 @@ import { internalReviewEn } from '../content/internalReview.en'
 import { loadingEn } from '../content/loading.en'
 import { mySopsEn } from '../content/mySops.en'
 import { sopWorkflowEn } from '../content/workflow.en'
-import type { SopVersion } from '../data/mock/types'
+import type { InternalReviewerAssignment, SopVersion } from '../data/mock/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { canReplaceSampleResult, checkRequired, checkStartFailure, ComplianceCheckRunningError, currentCheck, hasCurrentCheck, isCheckRunning, liveCheckRunning } from '../lib/compliance'
 import { approvalButtonBlocker } from '../lib/approval'
 import { guidelineGate, type GuidelineUnavailableState } from '../lib/guidelineGate'
-import { hasResponseOutsideReviewers } from '../lib/reviewRequestRows'
+import { canRespondToRequest } from '../lib/reviewRequestRows'
 import { canAddReviewers, canSendNewVersion } from '../lib/internalReview'
 import { reviewAllowsNewVersion } from '../lib/internalReviewStatus'
 import { formatDate, formatReviewDate } from '../lib/format'
@@ -117,6 +118,8 @@ export function SopWorkflowPage() {
   const [deleting, setDeleting] = useState<SopVersion | null>(null)
   const [previewing, setPreviewing] = useState<{ version: SopVersion; url: string } | null>(null)
   const [message, setMessage] = useState('')
+  // Response: to one reviewer (their request), or to everyone (null).
+  const [responseRequest, setResponseRequest] = useState<InternalReviewerAssignment | null>(null)
   const [actionError, setActionError] = useState('')
   // Check Compliance while the organization has no current guideline: why (the dialog), and while it is asked.
   const [unavailable, setUnavailable] = useState<GuidelineUnavailableState>(null)
@@ -220,8 +223,18 @@ export function SopWorkflowPage() {
   const approvalBlocker = showApproval ? approvalButtonBlocker(sop, wasSentForApproval(sop.id, sop.version)) : undefined
   // Response: to everyone who commented in the latest round; not once published.
   const recipients = sop.status === 'published' ? [] : responseRecipients(sop)
-  // Reviewers are answered from their row's comments dialog; the header is for anyone else (e.g. an approver).
-  const showResponse = sop.status !== 'published' && hasResponseOutsideReviewers(sop)
+  // Comments (PBI 33): reply to everyone from the section header, or to one reviewer from their comments.
+  const canReply = sop.status !== 'published'
+  const replyAnchors = new Map<string, InternalReviewerAssignment>()
+  if (canReply) {
+    for (const request of (sop.internalReviewRounds ?? []).flatMap((round) => round.assignments)) {
+      if (!canRespondToRequest(sop, request)) continue
+      // One Reply button per request: on its decision comment, or its latest comment written while reviewing.
+      const anchor = sop.comments.find((comment) => comment.id === request.commentId)
+        ?? sop.comments.filter((comment) => comment.role === 'reviewer' && comment.reviewAssignmentId === request.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1)
+      if (anchor) replyAnchors.set(anchor.id, request)
+    }
+  }
 
   // Compliance check: only where the GVP guideline applies; hidden once Approved or Published; disabled
   // In Review and In Approval (that reason wins); otherwise the main author, or a co-author who uploaded the current version.
@@ -465,14 +478,8 @@ export function SopWorkflowPage() {
         showEmpty
         title={internalReviewEn.panel.authorPageTitle}
         actions={
-          (showResponse || (isMainAuthor && canSubmit) || addReviewers || sendVersion || showApproval) && (
+          ((isMainAuthor && canSubmit) || addReviewers || sendVersion || showApproval) && (
             <>
-              {showResponse && (
-                <Button size="sm" variant="secondary" onClick={(event) => open('response', event.currentTarget)}>
-                  <MessageSquareReply aria-hidden="true" className="size-4" strokeWidth={2} />
-                  {actions.response}
-                </Button>
-              )}
               {isMainAuthor && canSubmit && (submitReason && submitReason === checkReason ? (
                 checkFirstButton(sop.status === 'returned' ? actions.resubmit : actions.submit)
               ) : (
@@ -514,6 +521,24 @@ export function SopWorkflowPage() {
           <p className="mb-4 text-sm text-text-gray">{actions.authorOnly.replace('{name}', authorName)}</p>
         )}
       </InternalReviewPanel>
+
+      {/* Comments the author and co-authors may read, by version (PBI 33). */}
+      <Section id="comments-title" title={content.comments.title} className="mt-6"
+        actions={canReply && recipients.length > 0 && (
+          <Button size="sm" variant="secondary" onClick={(event) => { setResponseRequest(null); open('response', event.currentTarget) }}>
+            <MessageSquareReply aria-hidden="true" className="size-4" strokeWidth={2} />
+            {content.comments.replyAll}
+          </Button>
+        )}>
+        <CommentList sop={sop} content={content} actionFor={(comment) => {
+          const request = replyAnchors.get(comment.id)
+          return request && {
+            label: content.comments.reply,
+            ariaLabel: content.comments.replyTo.replace('{name}', nameOf(request.userId)),
+            onClick: (trigger) => { setResponseRequest(request); open('response', trigger) },
+          }
+        }} />
+      </Section>
 
       {/* The timeline contains historical events only. */}
       <Section id="timeline-title" title={content.timeline.title} className="mt-6">
@@ -590,10 +615,10 @@ export function SopWorkflowPage() {
       {dialog === 'response' && (
         <ResponseDialog
           content={dialogs}
-          recipients={recipients.map((recipient) => personWithRole(sop, recipient, content.roles, nameOf)).join(', ')}
+          recipients={(responseRequest ? [responseRequest.userId] : recipients).map((recipient) => personWithRole(sop, recipient, content.roles, nameOf)).join(', ')}
           onClose={closeDialog}
           onSubmit={async (text) => {
-            await store.addResponse(sop.id, text)
+            await store.addResponse(sop.id, text, responseRequest?.id)
             announce(content.messages.responseSent)
           }}
         />
