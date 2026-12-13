@@ -180,6 +180,7 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('add_co_authors(uuid,uuid[])', 'public.add_co_authors({sop_review}, array[{author}]::uuid[])', true, null),
   ('add_co_authors(uuid,uuid[])', 'public.add_co_authors({b_sop}, array[{author}]::uuid[])', true, null),
   ('add_reviewers(uuid,uuid[],date,integer,text)', 'public.add_reviewers({sop_review}, array[{reviewer}]::uuid[], null, null, null)', true, null),
+  ('add_review_comment(uuid,text)', 'public.add_review_comment({request}, ''x'')', true, null),
   ('add_user(uuid,text,text,text,text,text,text[])', 'public.add_user({author}, {author_email}, ''X'', ''+966512345699'', ''Officer'', {b_department}, array[''author''])', true,
    'An email that has an account is "taken" for every organization: sign-in accounts are shared by all organizations and one account belongs to one organization (decided). It tells only that the email has an account, not where.'),
   ('admin_can_read_published_sop(uuid)', 'public.admin_can_read_published_sop({sop_published})', true, null),
@@ -192,6 +193,7 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('cancel_user_request(uuid)', 'public.cancel_user_request({user_request})', true, null),
   ('can_read_organizational_structure()', 'public.can_read_organizational_structure()', false, null),
   ('can_read_review_note(uuid,uuid[])', 'public.can_read_review_note({sop_review}, array[]::uuid[])', true, null),
+  ('can_read_reviewer_comment(uuid,uuid,uuid)', 'public.can_read_reviewer_comment({sop_review}, {reviewer}, {request})', true, null),
   ('can_read_sop_file(text)', 'public.can_read_sop_file({file})', true, null),
   ('can_view_sop(uuid)', 'public.can_view_sop({sop_published})', true, null),
   ('can_view_version(uuid,integer)', 'public.can_view_version({sop_published}, 1)', true, null),
@@ -210,6 +212,9 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('decide_user_request(uuid,text)', 'public.decide_user_request({user_request}, ''approved'')', true, null),
   ('decide_user_request(uuid,text)', 'public.decide_user_request({user_request}, ''rejected'')', true, null),
   ('decline_review(uuid,text)', 'public.decline_review({request}, ''x'')', true, null),
+  -- 20261213120000: a comment id of A's (none in the fixture: a request id stands in) gets "doesn't exist", as a made-up one.
+  ('delete_review_comment(uuid)', 'public.delete_review_comment({request})', true, null),
+  ('edit_review_comment(uuid,text)', 'public.edit_review_comment({request}, ''x'')', true, null),
   ('delete_admin(uuid)', 'public.delete_admin({admin})', true, null),
   ('delete_department(text,text,timestamp with time zone)', 'public.delete_department({department}, ''empty'', now())', true, null),
   ('delete_division(text,timestamp with time zone)', 'public.delete_division({division}, now())', true, null),
@@ -239,6 +244,7 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('organizational_structure_emails()', '(select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.organizational_structure_emails() x)', false, null),
   -- B's Super Admin: A's Admin gets the same answer as a made-up id (Admin not found).
   ('is_invitation_cancelled(uuid)', 'public.is_invitation_cancelled({author})', true, null),
+  ('is_pending_reviewer(uuid,integer)', 'public.is_pending_reviewer({sop_review}, 1)', true, null),
   ('reactivate_admin(uuid)', 'public.reactivate_admin({admin})', true, null),
   ('reactivate_staff(uuid)', 'public.reactivate_staff({author})', true, null),
   ('record_invitation_sent(uuid,uuid)', 'public.record_invitation_sent({author}, null)', true, null),

@@ -120,9 +120,10 @@ begin
   perform set_config('request.jwt.claim.sub', author::text, true);
   perform public.add_reviewers(sop, array[other2], null, null, null);
   perform set_config('request.jwt.claim.sub', other2::text, true);
-  assert pg_temp.visible_versions(sop) = array[1], 'A new request gives the access back';
+  -- 20261213120000: pending, so the SOP and their request, but no version or file until they accept.
+  assert public.can_view_sop(sop) and pg_temp.visible_versions(sop) = '{}', 'A new request gives the SOP back; the version once they accept';
 
-  -- Removed: lost again, and a same-department reviewer who declined keeps today's access.
+  -- Removed: lost again.
   perform set_config('request.jwt.claim.sub', author::text, true);
   perform public.remove_reviewer((select q.id from public.review_requests q where q.round_id = round1 and q.reviewer_id = other2 order by q.seq desc limit 1), 'Not needed');
   perform set_config('request.jwt.claim.sub', other2::text, true);
