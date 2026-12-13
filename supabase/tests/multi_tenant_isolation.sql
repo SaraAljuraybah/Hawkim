@@ -177,6 +177,7 @@ create temporary table iso_case (fn text, template text, targeted boolean, accep
 grant select on iso_case to public;
 insert into iso_case (fn, template, targeted, accepted) values
   ('accept_review(uuid)', 'public.accept_review({request})', true, null),
+  ('accept_review_extension(uuid)', 'public.accept_review_extension({request})', true, null),
   ('add_co_authors(uuid,uuid[])', 'public.add_co_authors({sop_review}, array[{author}]::uuid[])', true, null),
   ('add_co_authors(uuid,uuid[])', 'public.add_co_authors({b_sop}, array[{author}]::uuid[])', true, null),
   ('add_reviewers(uuid,uuid[],date,integer,text)', 'public.add_reviewers({sop_review}, array[{reviewer}]::uuid[], null, null, null)', true, null),
@@ -248,8 +249,10 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('reactivate_admin(uuid)', 'public.reactivate_admin({admin})', true, null),
   ('reactivate_staff(uuid)', 'public.reactivate_staff({author})', true, null),
   ('record_invitation_sent(uuid,uuid)', 'public.record_invitation_sent({author}, null)', true, null),
+  ('reject_review_extension(uuid,text)', 'public.reject_review_extension({request}, ''x'')', true, null),
   ('remove_co_author(uuid,uuid)', 'public.remove_co_author({sop_review}, {author})', true, null),
   ('remove_reviewer(uuid,text)', 'public.remove_reviewer({request}, ''x'')', true, null),
+  ('request_review_extension(uuid,date,text)', 'public.request_review_extension({request}, current_date + 30, ''x'')', true, null),
   ('resend_review_request(uuid)', 'public.resend_review_request({request})', true, null),
   ('respond_to_comments(uuid,text,uuid)', 'public.respond_to_comments({sop_review}, ''x'', null)', true, null),
   ('retry_guideline_processing(uuid)', 'public.retry_guideline_processing({draft})', true, null),
