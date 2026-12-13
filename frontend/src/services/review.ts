@@ -6,7 +6,7 @@
 
 import type { ClosedReviewRequest, InternalReviewDecision } from '../data/mock/types'
 import type { InternalReviewOptions } from '../lib/internalReview'
-import { isValidReviewDuration, RequestExpiredError, RequestNotResendableError, ReviewerOrderError } from '../lib/internalReviewStatus'
+import { isValidReviewDuration, RequestExpiredError, RequestNotResendableError, ReviewerOrderError, ReviewExtensionError, type ReviewExtensionProblem } from '../lib/internalReviewStatus'
 import { ReviewDeadlineUnavailableError } from '../lib/reviewDeadline'
 import { ResponseNotAvailableError } from '../lib/reviewRequestRows'
 import { SUBMIT_COMMENT_MAX } from '../lib/workflow'
@@ -28,12 +28,23 @@ export const REQUEST_NOT_RESENDABLE_HINT = 'request-not-resendable'
 export const HOME_REVIEWERS_FIRST_HINT = 'home-reviewers-first'
 export const HOME_REVIEWER_MUST_FINISH_HINT = 'home-reviewer-must-finish'
 
+/** The hints the extension functions raise (20261213130000), and what each means. */
+export const REVIEW_EXTENSION_HINTS: Record<string, ReviewExtensionProblem> = {
+  'extension-open': 'open',
+  'extension-date': 'date',
+  'extension-closed': 'closed',
+  'extension-not-later': 'not-later',
+  'extension-unavailable': 'unavailable',
+}
+
 async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await supabase().rpc(name, args)
   if (error?.hint === REQUEST_EXPIRED_HINT) throw new RequestExpiredError(error.message)
   if (error?.hint === REQUEST_NOT_RESENDABLE_HINT) throw new RequestNotResendableError(error.message)
   if (error?.hint === HOME_REVIEWERS_FIRST_HINT) throw new ReviewerOrderError('first-send', error.message)
   if (error?.hint === HOME_REVIEWER_MUST_FINISH_HINT) throw new ReviewerOrderError('must-finish', error.message)
+  const extensionProblem = error?.hint ? REVIEW_EXTENSION_HINTS[error.hint] : undefined
+  if (error && extensionProblem) throw new ReviewExtensionError(extensionProblem, error.message)
   if (error) throw new Error(error.message)
   return data
 }
@@ -100,6 +111,21 @@ export async function editReviewComment(commentId: string, text: string): Promis
 /** Reviewer: deletes one of their comments, until they complete or return the review. */
 export async function deleteReviewComment(commentId: string): Promise<void> {
   await call('delete_review_comment', { p_comment_id: commentId })
+}
+
+/** Reviewer, while accepted: asks for a later review deadline (a working day, YYYY-MM-DD), with a reason. */
+export async function requestReviewExtension(requestId: string, dueDate: string, reason: string): Promise<void> {
+  await call('request_review_extension', { p_request_id: requestId, p_due_date: dueDate, p_reason: reason })
+}
+
+/** Main author: accepts an extension request; the review deadline becomes the requested date. */
+export async function acceptReviewExtension(extensionId: string): Promise<void> {
+  await call('accept_review_extension', { p_extension_id: extensionId })
+}
+
+/** Main author: rejects an extension request, with a justification the reviewer reads. */
+export async function rejectReviewExtension(extensionId: string, justification: string): Promise<void> {
+  await call('reject_review_extension', { p_extension_id: extensionId, p_justification: justification })
 }
 
 /** Reviewer: completes the review (optional comments) or returns it (required comments). */

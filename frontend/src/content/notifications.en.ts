@@ -43,6 +43,8 @@ export const notificationsEn: NotificationsContent = {
     response: '{name} responded to the comments on {title} · v{version}',
     reviewDeadlineChanged: '{name} changed your review deadline for {title} · v{version} to {date}',
     reviewDurationChanged: '{name} changed the review duration of your request for {title} · v{version} to {days}',
+    reviewExtensionRequested: '{name} asked to extend their review deadline for {title} · v{version} to {date}',
+    reviewExtensionRejected: '{name} rejected your request to extend the review deadline for {title} · v{version} to {date}. Justification: {reason}',
     dueSoon: {
       review: '{title} is due for your review {day}',
       response: '{title}: accept or decline the review request {day}, or it will expire',

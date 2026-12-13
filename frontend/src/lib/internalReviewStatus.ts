@@ -91,6 +91,16 @@ export class ReviewerOrderError extends Error {
   }
 }
 
+/** Why the database refused an extension request or its answer (PBI 31/32): usually this tab was behind. */
+export type ReviewExtensionProblem = 'open' | 'date' | 'closed' | 'not-later' | 'unavailable'
+export class ReviewExtensionError extends Error {
+  readonly problem: ReviewExtensionProblem
+  constructor(problem: ReviewExtensionProblem, message: string) {
+    super(message)
+    this.problem = problem
+  }
+}
+
 /**
  * During internal review the author can upload a new version only once everyone taking part has
  * finished reviewing the current one (returned it or completed it), or when nobody is taking part.

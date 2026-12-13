@@ -1,9 +1,9 @@
-import { SYSTEM_ACTOR, type InternalReviewRound, type InternalReviewerAssignment, type Sop, type SopComment, type TimelineEvent } from '../data/mock/types'
+import { SYSTEM_ACTOR, type InternalReviewRound, type InternalReviewerAssignment, type ReviewExtensionRequest, type Sop, type SopComment, type TimelineEvent } from '../data/mock/types'
 import { checkRequired, hasCurrentCheck } from './compliance'
 import { fixedResponseDueDate } from './fixedResponseDeadline'
 import { todayIsoDate } from './format'
 import { isInactiveDecision, isOpenDecision, isUnsentVersion, isValidReviewDuration, isExpiryDue, latestAssignmentOf, latestAssignments, projectReviewers, requestDeadline, reviewDueDateFrom, expiryDueAt } from './internalReviewStatus'
-import { previewPendingDuration, previewReviewDeadline } from './reviewDeadline'
+import { previewExtensionDate, previewPendingDuration, previewReviewDeadline } from './reviewDeadline'
 import { assignableReviewers, eligibleReviewers, type ReviewEnvironment } from './reviewFlow'
 import { WORKING_DAY_DEADLINES_ACTIVE } from './deadlinePolicy'
 import { parseResponseDueDate } from './responseTime'
@@ -412,6 +412,95 @@ export function changeInternalReviewDeadline(sop: Sop, actorId: string, roundId:
   const updated = update(round, assignmentId, { reviewDurationDays: days, reviewDueDate: preview.dueDate, reviewDueAt: preview.dueAt, deadlinePolicy: WORKING_DAY_POLICY })
   return save(sop, updated, [event(round, 'review-deadline-changed', actorId, { reviewAssignmentId: assignmentId, recipientIds: [assignment.userId],
     previousReviewDueAt: requestDeadline(assignment)?.dueAt, newReviewDueAt: preview.dueAt })])
+}
+/**
+ * The reviewer's open request for more time (PBI 31): pending, while their request can still change
+ * deadline (accepted, their latest, in the open round of the current version). The database cancels it
+ * when the review ends for the request; this says the same for data that hasn't been reloaded yet.
+ */
+export function openExtension(sop: Sop, round: InternalReviewRound, assignment: InternalReviewerAssignment): ReviewExtensionRequest | undefined {
+  if (assignment.decision !== 'accepted' || !canChangeReviewDeadline(sop, round, assignment)) return undefined
+  return assignment.extensionRequests?.find((extension) => extension.status === 'pending')
+}
+/** The reviewer's last answered request (accepted or rejected), if any. */
+export function lastAnsweredExtension(assignment: Pick<InternalReviewerAssignment, 'extensionRequests'>): ReviewExtensionRequest | undefined {
+  return assignment.extensionRequests?.filter((extension) => extension.status === 'accepted' || extension.status === 'rejected').at(-1)
+}
+/** An accepted reviewer with a review deadline and no open request can ask for a later one. */
+export function canRequestExtension(sop: Sop, round: InternalReviewRound, assignment: InternalReviewerAssignment): boolean {
+  return assignment.decision === 'accepted' && canChangeReviewDeadline(sop, round, assignment) && !!requestDeadline(assignment) && !openExtension(sop, round, assignment)
+}
+/** The open extension requests on the current version, for the main author to answer, oldest first. */
+export function openExtensions(sop: Sop): { round: InternalReviewRound; assignment: InternalReviewerAssignment; extension: ReviewExtensionRequest }[] {
+  const round = currentInternalRound(sop)
+  if (!round) return []
+  return latestAssignments(round).flatMap((assignment) => {
+    const extension = openExtension(sop, round, assignment)
+    return extension ? [{ round, assignment, extension }] : []
+  }).sort((a, b) => a.extension.createdAt.localeCompare(b.extension.createdAt))
+}
+const EXTENSION_DATE_MESSAGES = {
+  invalid: 'Choose a working day (Sunday to Thursday)',
+  weekend: 'Choose a working day (Sunday to Thursday)',
+  'not-later': 'Choose a date after the current review deadline',
+  past: 'That date has already passed',
+  'too-far': 'Choose a date within 3650 working days of accepting',
+} as const
+/** The reviewer asks for a later review deadline, with a reason (request_review_extension). */
+export function requestReviewExtension(sop: Sop, actorId: string, assignmentId: string, isoDate: string, reason: string, env: ReviewEnvironment): Sop {
+  const round = currentInternalRound(sop)
+  assert(round, 'This internal review round is no longer open')
+  const { assignment } = active(sop, round.id, assignmentId)
+  reviewer(sop, actorId, assignment, env)
+  assert(assignment.decision === 'accepted', 'Accept the review before asking for more time')
+  const current = requestDeadline(assignment)
+  assert(current, 'This review has no deadline to extend')
+  assert(!openExtension(sop, round, assignment), 'You already asked for more time. Wait for the author\'s answer.')
+  const trimmed = reason.trim()
+  assert(trimmed && trimmed.length <= REVIEW_TEXT_MAX, 'A reason of up to 1000 characters is required')
+  const preview = previewExtensionDate(assignment, isoDate)
+  assert(!preview.problem, preview.problem ? EXTENSION_DATE_MESSAGES[preview.problem] : '')
+  const extension: ReviewExtensionRequest = {
+    id: id('extension'), status: 'pending', requestedDueDate: isoDate, requestedDueAt: preview.dueAt!, previousReviewDueAt: current.dueAt,
+    reason: trimmed, createdAt: new Date().toISOString(),
+  }
+  return save(sop, update(round, assignmentId, { extensionRequests: [...(assignment.extensionRequests ?? []), extension] }), [])
+}
+function answerable(sop: Sop, actorId: string, extensionId: string, env: ReviewEnvironment) {
+  author(sop, actorId, env)
+  const round = currentInternalRound(sop)
+  const assignment = round?.assignments.find((person) => person.extensionRequests?.some((extension) => extension.id === extensionId))
+  const extension = round && assignment ? openExtension(sop, round, assignment) : undefined
+  assert(round && assignment && extension?.id === extensionId, 'This extension request was already answered or is no longer open')
+  return { round, assignment, extension }
+}
+function closeExtension(sop: Sop, assignmentId: string, extensionId: string, change: Partial<ReviewExtensionRequest>): Sop {
+  const round = currentInternalRound(sop)!
+  const assignment = round.assignments.find((person) => person.id === assignmentId)!
+  return save(sop, update(round, assignmentId, {
+    extensionRequests: assignment.extensionRequests!.map((extension) => extension.id === extensionId ? { ...extension, ...change } : extension),
+  }), [])
+}
+/**
+ * The main author accepts: the review deadline becomes the requested date exactly as Edit Review
+ * Deadline sets it (same event and notification for the reviewer). Refused when the deadline is already
+ * on or after that date.
+ */
+export function acceptReviewExtension(sop: Sop, actorId: string, extensionId: string, env: ReviewEnvironment): Sop {
+  const { round, assignment, extension } = answerable(sop, actorId, extensionId, env)
+  const current = requestDeadline(assignment)
+  assert(!current || new Date(current.dueAt).getTime() < new Date(extension.requestedDueAt).getTime(), 'The review deadline is already on or after the requested date')
+  const days = previewExtensionDate({ acceptedAt: assignment.acceptedAt }, extension.requestedDueDate).days
+  assert(days !== undefined, 'This extension request was already answered or is no longer open')
+  const changed = changeInternalReviewDeadline(sop, actorId, round.id, assignment.id, days, env)
+  return closeExtension(changed, assignment.id, extensionId, { status: 'accepted', decidedAt: new Date().toISOString(), decidedById: actorId })
+}
+/** The main author rejects, with a justification the reviewer reads. The deadline doesn't change. */
+export function rejectReviewExtension(sop: Sop, actorId: string, extensionId: string, justification: string, env: ReviewEnvironment): Sop {
+  const { assignment } = answerable(sop, actorId, extensionId, env)
+  const trimmed = justification.trim()
+  assert(trimmed && trimmed.length <= REVIEW_TEXT_MAX, 'A justification of up to 1000 characters is required')
+  return closeExtension(sop, assignment.id, extensionId, { status: 'rejected', decidedAt: new Date().toISOString(), decidedById: actorId, justification: trimmed })
 }
 /** A new version, uploaded once everyone finished (or after an approver return), is ready to be sent to reviewers. */
 export function canSendNewVersion(sop: Sop): boolean {

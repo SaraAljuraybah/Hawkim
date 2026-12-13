@@ -54,6 +54,11 @@ export interface SopsStore {
   /** Main author: send an expired request to the same reviewer again, with a new response deadline. */
   resendInternalReview: (sopId: string, assignmentId: string) => Promise<void>
   changeReviewDeadline: (sopId: string, roundId: string, assignmentId: string, days: number) => Promise<void>
+  /** Reviewer, while accepted: asks for a later review deadline (a working day), with a reason. */
+  requestReviewExtension: (sopId: string, assignmentId: string, dueDate: string, reason: string) => Promise<void>
+  /** Main author: accepts an extension request (the deadline moves to it), or rejects it with a justification. */
+  acceptReviewExtension: (sopId: string, extensionId: string) => Promise<void>
+  rejectReviewExtension: (sopId: string, extensionId: string, justification: string) => Promise<void>
   /** Main author: legacy resubmission with an optional new date and comments (internal reviews use submitForReview). */
   resubmit: (sopId: string, options?: ResubmitOptions) => void
   /** Uploads the file as the next version (Draft or Returned). It isn't checked until someone runs a compliance check. */

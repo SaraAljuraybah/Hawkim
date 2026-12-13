@@ -1391,6 +1391,10 @@ export interface NotificationsContent {
     reviewDeadlineChanged: string
     /** `{days}` is the new duration. */
     reviewDurationChanged: string
+    /** PBI 31: a reviewer asked for a later review deadline (`{date}`); to the main author and co-authors. */
+    reviewExtensionRequested: string
+    /** The main author rejected my extension request to `{date}`; `{reason}` is their justification. */
+    reviewExtensionRejected: string
     /** `response`: a reviewer's reminder to accept or decline before the request expires. */
     dueSoon: { review: string; response: string; approval: string }
     days: { today: string; tomorrow: string }

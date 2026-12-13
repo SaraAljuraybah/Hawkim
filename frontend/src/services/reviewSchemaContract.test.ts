@@ -7,7 +7,8 @@ import calendarMigration from '../../../supabase/migrations/20261101120000_revie
 import workingDaysMigration from '../../../supabase/migrations/20261101120100_internal_review_working_days.sql?raw'
 import expiredMigration from '../../../supabase/migrations/20261102120100_review_request_expired.sql?raw'
 import otherDepartmentsMigration from '../../../supabase/migrations/20261102130000_other_department_reviewers.sql?raw'
-import { fetchClosedReviewRequests, resendReviewRequest, acceptReview, addReviewers, changeReviewDeadline, declineReview, decideReview, removeReviewer, respondToComments, submitReview, expireDueRequests } from './review'
+import extensionMigration from '../../../supabase/migrations/20261213130000_review_extension_requests.sql?raw'
+import { fetchClosedReviewRequests, resendReviewRequest, acceptReview, acceptReviewExtension, rejectReviewExtension, requestReviewExtension, addReviewers, changeReviewDeadline, declineReview, decideReview, removeReviewer, respondToComments, submitReview, expireDueRequests } from './review'
 import { fetchSops } from './sops'
 
 const rpc = vi.fn()
@@ -68,7 +69,8 @@ describe('the static review service and migration contract (no SQL execution)', 
     const selected: string = query.select.mock.calls[0][0]
     const embedded = /\breview_requests![\w]+\s*\(/.exec(selected)
     expect(embedded).not.toBeNull()
-    const requestedColumns = declarations(parenthesized(selected, embedded!.index + embedded![0].lastIndexOf('(')))
+    // The extension requests are embedded inside: checked in the next test.
+    const requestedColumns = declarations(parenthesized(selected, embedded!.index + embedded![0].lastIndexOf('('))).filter((column) => !column.includes('!'))
     expect(requestedColumns.length).toBeGreaterThan(0)
 
     const base = withoutComments(reviewMigration)
@@ -86,6 +88,21 @@ describe('the static review service and migration contract (no SQL execution)', 
     expect(Object.fromEntries(additions.map((match) => [match[1], match[2]]))).toEqual({ deadline_policy: 'text', expired_at: 'timestamptz' })
   })
 
+  it('selects only extension-request columns of 20261213130000, through its named relationship', async () => {
+    await fetchSops()
+    const selected: string = query.select.mock.calls[0][0]
+    const embedded = /\breview_extension_requests!review_extension_requests_review_request_id_fkey\s*\(/.exec(selected)
+    expect(embedded).not.toBeNull()
+    const requestedColumns = declarations(parenthesized(selected, embedded!.index + embedded![0].lastIndexOf('(')))
+    const source = withoutComments(extensionMigration)
+    expect(source).toMatch(/constraint\s+review_extension_requests_review_request_id_fkey\s+foreign key/i)
+    const table = /\bcreate\s+table\s+public\.review_extension_requests\s*\(/i.exec(source)
+    const columns = declarations(parenthesized(source, table!.index + table![0].lastIndexOf('(')))
+      .filter((declaration) => !/^(?:check|constraint|foreign|unique|primary|exclude)\b/i.test(declaration))
+      .map((declaration) => declaration.split(/\s+/)[0])
+    expect(requestedColumns.filter((column) => !columns.includes(column))).toEqual([])
+  })
+
   it('matches actual review RPC calls and their parameter names to the migration signatures', async () => {
     const options = { reviewerIds: ['reviewer-id'], reviewDurationDays: 5, note: 'Ready' }
     await submitReview('sop-id', options)
@@ -100,9 +117,12 @@ describe('the static review service and migration contract (no SQL execution)', 
     await expireDueRequests('sop-id')
     await resendReviewRequest('request-id')
     await fetchClosedReviewRequests()
+    await requestReviewExtension('request-id', '2026-12-20', 'More time')
+    await acceptReviewExtension('extension-id')
+    await rejectReviewExtension('extension-id', 'Fixed date')
 
-    const signatures = functionSignatures([otherDepartmentsMigration, expiredMigration, sopsMigration, reviewMigration, calendarMigration, workingDaysMigration, oneReviewerMigration, changeDeadlineMigration].join('\n'))
-    expect(rpc.mock.calls).toHaveLength(12)
+    const signatures = functionSignatures([extensionMigration, otherDepartmentsMigration, expiredMigration, sopsMigration, reviewMigration, calendarMigration, workingDaysMigration, oneReviewerMigration, changeDeadlineMigration].join('\n'))
+    expect(rpc.mock.calls).toHaveLength(15)
     for (const [name, parameters] of rpc.mock.calls as [string, Record<string, unknown>][]) {
       expect(signatures.has(name), `Missing SQL RPC ${name}`).toBe(true)
       const declared = signatures.get(name)!

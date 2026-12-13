@@ -5,11 +5,11 @@ import { assertCanCreateSop } from '../lib/sopAccess'
 import { SOP_TITLE_MAX, sopTitleProblem } from '../lib/sopTitle'
 import { submitForApproval } from '../lib/approval'
 import { applyReviewAction } from '../lib/reviewFlow'
-import { RequestExpiredError, RequestNotResendableError } from '../lib/internalReviewStatus'
+import { RequestExpiredError, RequestNotResendableError, ReviewExtensionError } from '../lib/internalReviewStatus'
 import { PER_REVIEWER_RESPONSE_ACTIVE } from '../lib/internalReviewStatus'
 import { ReviewDeadlineUnavailableError } from '../lib/reviewDeadline'
 import { ResponseNotAvailableError } from '../lib/reviewRequestRows'
-import { acceptInternalReview, addInternalReviewers, addReviewComment, changeInternalReviewDeadline, decideInternalReview, declineInternalReview, deleteReviewComment, editReviewComment, resendInternalReview, nextExpiryAt, removeInternalReviewer, sendNewVersionForReview, startInternalReview, expireUnanswered } from '../lib/internalReview'
+import { acceptInternalReview, acceptReviewExtension, addInternalReviewers, addReviewComment, changeInternalReviewDeadline, rejectReviewExtension, requestReviewExtension, decideInternalReview, declineInternalReview, deleteReviewComment, editReviewComment, resendInternalReview, nextExpiryAt, removeInternalReviewer, sendNewVersionForReview, startInternalReview, expireUnanswered } from '../lib/internalReview'
 import { useDepartments } from './departmentsContext'
 import * as workflow from '../lib/workflow'
 import { fileTypeOf } from '../lib/prototypeFiles'
@@ -122,6 +122,19 @@ export function SopsProvider({ children, initialSops = NO_SOPS }: { children: Re
         await action()
       } catch (error) {
         if (error instanceof RequestExpiredError) await refresh(sopId).catch(() => undefined)
+        throw error
+      }
+    },
+    [refresh],
+  )
+
+  /** An extension request or its answer. If the database says it changed meanwhile, this tab was behind: read the SOP again. */
+  const behindRefresh = useCallback(
+    async (sopId: string, action: () => Promise<void>) => {
+      try {
+        await action()
+      } catch (error) {
+        if (error instanceof ReviewExtensionError && error.problem !== 'date') await refresh(sopId).catch(() => undefined)
         throw error
       }
     },
@@ -441,6 +454,21 @@ export function SopsProvider({ children, initialSops = NO_SOPS }: { children: Re
         }
         await refresh(id)
       },
+      requestReviewExtension: async (id, assignmentId, dueDate, reason) => {
+        requestReviewExtension(current(id), userId, assignmentId, dueDate, reason, environment)
+        await behindRefresh(id, () => refreshIfExpired(id, async () => (await reviewService()).requestReviewExtension(assignmentId, dueDate, reason.trim())))
+        await refresh(id)
+      },
+      acceptReviewExtension: async (id, extensionId) => {
+        acceptReviewExtension(current(id), userId, extensionId, environment)
+        await behindRefresh(id, async () => (await reviewService()).acceptReviewExtension(extensionId))
+        await refresh(id)
+      },
+      rejectReviewExtension: async (id, extensionId, justification) => {
+        rejectReviewExtension(current(id), userId, extensionId, justification, environment)
+        await behindRefresh(id, async () => (await reviewService()).rejectReviewExtension(extensionId, justification.trim()))
+        await refresh(id)
+      },
       resubmit: (id, options) => update(id, (sop) => {
         if (sop.internalReviewRounds?.length) {
           throw new Error('Use Submit for review to send the new version to reviewers')
@@ -558,7 +586,7 @@ export function SopsProvider({ children, initialSops = NO_SOPS }: { children: Re
       failNextCheck,
       setFailNextCheck,
     }),
-    [status, exposedSops, closedRequests, addDraft, refresh, refreshIfExpired, current, update, runCheck, failNextCheck, setFailNextCheck, userId, guideline?.version, users, environment, assertActor, commit],
+    [status, exposedSops, closedRequests, addDraft, refresh, refreshIfExpired, behindRefresh, current, update, runCheck, failNextCheck, setFailNextCheck, userId, guideline?.version, users, environment, assertActor, commit],
   )
 
   return <SopsContext.Provider value={store}>{children}</SopsContext.Provider>

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, CircleCheck, Download, FileText, LoaderCircle } 
 import { ComplianceSummary, SampleBanner } from '../components/compliance/ComplianceSummary'
 import { InternalReviewActions } from '../components/reviews/InternalReviewActions'
 import { ReviewerComments } from '../components/reviews/ReviewerComments'
+import { ReviewExtension } from '../components/reviews/ReviewExtension'
 import { InternalReviewPanel } from '../components/workflow/InternalReviewPanel'
 import { internalReviewEn } from '../content/internalReview.en'
 import { currentInternalRound, isInternalReviewPending, reviewCommentsOpen, reviewerComments } from '../lib/internalReview'
@@ -257,6 +258,8 @@ function Review({ sop, historical }: { sop: Sop; historical: boolean }) {
       {/* Actions the rules allow now, or where things stand */}
       <Section id="actions-title" title={text.actions.title} className="mt-6">
         {internalRound && canReview && <InternalReviewActions key={internalRound.id} sop={sop} onComplete={(done) => { flushSync(() => setMessage(done)); statusRef.current?.focus() }} />}
+        {internalRound && canReview && ownRequest?.decision === 'accepted' &&
+          <ReviewExtension key={ownRequest.id} sop={sop} round={internalRound} request={ownRequest} onComplete={(done) => { flushSync(() => setMessage(done)); statusRef.current?.focus() }} />}
         {sop.reviewFlow && canReview && <ReviewFlowActions key={sop.reviewFlow.stage + user.id} sop={sop} onComplete={(done) => { flushSync(() => setMessage(done)); statusRef.current?.focus() }} />}
         {!decisionNeeded && (
           <ul className="space-y-1 text-sm text-maroon">

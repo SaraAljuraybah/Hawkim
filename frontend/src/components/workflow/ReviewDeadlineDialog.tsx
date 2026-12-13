@@ -5,8 +5,8 @@ import type { InternalReviewerAssignment } from '../../data/mock/types'
 import { useDeadlineClock } from '../../hooks/useDeadlineClock'
 import { formatDate, formatReviewDate } from '../../lib/format'
 import { REVIEW_DURATION_CONFIRM_ABOVE, REVIEW_DURATION_MAX, REVIEW_DURATION_MIN, requestDeadline } from '../../lib/internalReviewStatus'
-import { previewPendingDuration, previewReviewDeadline, reviewDeadlineFailure } from '../../lib/reviewDeadline'
-import { WORKING_DAY_POLICY } from '../../lib/riyadhWorkingDays'
+import { previewPendingDuration, previewReviewDeadlineDate, reviewDeadlineFailure } from '../../lib/reviewDeadline'
+import { addRiyadhWorkingDays, riyadhDate, WORKING_DAY_POLICY } from '../../lib/riyadhWorkingDays'
 import { FormDialog } from '../ui/FormDialog'
 import { TextField } from '../ui/TextField'
 
@@ -20,9 +20,10 @@ interface ReviewDeadlineDialogProps {
 }
 
 /**
- * Changes an accepted request's review deadline: a number of working days from the acceptance
- * date, as in Submit for Review, with the resulting date shown. A duration above the confirmation
- * limit, or an earlier deadline, may be a mistake: the first press asks, the second saves.
+ * Changes an accepted request's review deadline: a date (a working day after acceptance), with the
+ * working days it gives from the acceptance date shown next to it; that number is what is saved. A
+ * duration above the confirmation limit, or an earlier deadline, may be a mistake: the first press
+ * asks, the second saves.
  * A pending request has no deadline yet: its review duration changes instead (PendingDurationDialog).
  */
 export function ReviewDeadlineDialog(props: ReviewDeadlineDialogProps) {
@@ -32,22 +33,24 @@ export function ReviewDeadlineDialog(props: ReviewDeadlineDialogProps) {
 function AcceptedDeadlineDialog({ request, name, onSubmit, onClose }: ReviewDeadlineDialogProps) {
   const { deadline: text, table } = internalReviewEn.panel
   const fieldRef = useRef<HTMLInputElement>(null)
-  // A calendar-day duration isn't a number of working days, so it isn't offered as the starting value.
-  const [duration, setDuration] = useState(request.deadlinePolicy === WORKING_DAY_POLICY && request.reviewDurationDays ? String(request.reviewDurationDays) : '')
+  const currentAt = requestDeadline(request)?.dueAt
+  // The current deadline's date in Riyadh, as the starting value.
+  const [date, setDate] = useState(currentAt ? riyadhDate(new Date(currentAt)) : '')
   const [error, setError] = useState('')
   const [failure, setFailure] = useState('')
   const [confirming, setConfirming] = useState(false)
   const now = useDeadlineClock(undefined, true)
-  const preview = previewReviewDeadline(request, duration, new Date(now))
-  const currentAt = requestDeadline(request)?.dueAt
+  const preview = date ? previewReviewDeadlineDate(request, date, new Date(now)) : undefined
   const warnings = [
-    ...(preview.long ? [internalReviewEn.submit.durationLong.replace('{count}', String(REVIEW_DURATION_CONFIRM_ABOVE))] : []),
-    ...(preview.shorter ? [text.shorter] : []),
+    ...(preview?.long ? [internalReviewEn.submit.durationLong.replace('{count}', String(REVIEW_DURATION_CONFIRM_ABOVE))] : []),
+    ...(preview?.shorter ? [text.shorter] : []),
   ]
+  const days = preview && !preview.problem && preview.days !== undefined
+    ? preview.days === 1 ? text.date.daysOne : text.date.days.replace('{count}', String(preview.days)) : ''
 
   async function confirm() {
-    if (preview.problem) {
-      flushSync(() => setError(text[preview.problem!]))
+    if (!preview || preview.problem) {
+      flushSync(() => setError(preview?.problem ? text.date[preview.problem] : text.date.required))
       fieldRef.current?.focus()
       return false
     }
@@ -56,7 +59,7 @@ function AcceptedDeadlineDialog({ request, name, onSubmit, onClose }: ReviewDead
       fieldRef.current?.focus()
       return false
     }
-    try { await onSubmit(Number(duration.trim())) }
+    try { await onSubmit(preview.days!) }
     catch (caught) { flushSync(() => setFailure(text[reviewDeadlineFailure(caught)])); return false }
   }
 
@@ -65,10 +68,12 @@ function AcceptedDeadlineDialog({ request, name, onSubmit, onClose }: ReviewDead
       closeLabel={table.close} onConfirm={confirm} onClose={onClose}>
       {failure && <p role="alert" className="text-sm text-status-rejected-fg">{failure}</p>}
       <p className="text-sm text-text-gray">{currentAt ? text.current.replace('{date}', formatReviewDate(currentAt)) : text.noCurrent}</p>
-      <TextField ref={fieldRef} name="reviewDeadlineDays" type="number" inputMode="numeric" required min={REVIEW_DURATION_MIN} max={REVIEW_DURATION_MAX} step={1}
-        label={text.label} hint={text.hint.replace('{date}', formatReviewDate(request.acceptedAt!))} value={duration} error={error || undefined}
-        onChange={(event) => { setDuration(event.target.value); setError(''); setFailure(''); setConfirming(false) }} />
-      <p aria-live="polite" className="text-sm font-medium text-maroon">{preview.dueDate ? text.preview.replace('{date}', formatDate(preview.dueDate)) : ''}</p>
+      <TextField ref={fieldRef} name="reviewDeadlineDate" type="date" required
+        min={request.acceptedAt ? addRiyadhWorkingDays(riyadhDate(new Date(request.acceptedAt)), 1) : undefined}
+        label={text.date.label} hint={text.date.hint.replace('{date}', formatReviewDate(request.acceptedAt!))} value={date} error={error || undefined}
+        onChange={(event) => { setDate(event.target.value); setError(''); setFailure(''); setConfirming(false) }} />
+      {/* The working days the date gives; stays mounted so each change is announced. */}
+      <p aria-live="polite" className="text-sm font-medium text-maroon">{days}</p>
       {confirming && warnings.map((warning) => <p key={warning} role="alert" className="text-sm text-maroon">{warning}</p>)}
     </FormDialog>
   )

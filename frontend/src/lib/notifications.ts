@@ -39,6 +39,10 @@ export type NotificationType =
   /** The main author changed my review deadline. */
   | 'review-deadline-changed'
   | 'review-duration-changed'
+  /** A reviewer asked for a later review deadline (the main author and co-authors). */
+  | 'review-extension-requested'
+  /** The main author rejected my extension request (accepted ones are review-deadline-changed). */
+  | 'review-extension-rejected'
   /** My pending decision in the open stage. */
   | 'due-soon'
   | 'overdue'
@@ -286,6 +290,29 @@ export function invitationNotifications(userId: string, invitations: ExpiredInvi
   }))
 }
 
+/**
+ * Extension requests (PBI 31/32), from their rows: the main author and co-authors hear about each new
+ * request (unread while it waits for the main author's answer), and the reviewer about a rejection, with
+ * the justification. An accepted request moves the deadline, which notifies as review-deadline-changed.
+ */
+function extensionNotifications(sop: Sop, userId: string): AppNotification[] {
+  const base = { sopId: sop.id, sopCode: sop.code, sopTitle: sop.title }
+  return (sop.internalReviewRounds ?? []).flatMap((round) => round.assignments.flatMap((assignment) =>
+    (assignment.extensionRequests ?? []).flatMap((extension): AppNotification[] => {
+      const result: AppNotification[] = []
+      if (assignment.userId !== userId && isAuthorOrCoAuthor(sop, userId)) {
+        result.push({ ...base, id: `extension:${extension.id}:requested:${userId}`, type: 'review-extension-requested', createdAt: extension.createdAt,
+          version: round.version, actorId: assignment.userId, dueAt: extension.requestedDueAt, reason: extension.reason, link: mySopPath(sop.id),
+          ...(extension.status === 'pending' && sop.authorId === userId ? { unresolved: true } : {}) })
+      }
+      if (assignment.userId === userId && extension.status === 'rejected' && extension.decidedAt) {
+        result.push({ ...base, id: `extension:${extension.id}:rejected:${userId}`, type: 'review-extension-rejected', createdAt: extension.decidedAt,
+          version: round.version, actorId: extension.decidedById, dueAt: extension.requestedDueAt, reason: extension.justification, link: reviewPath(sop.id) })
+      }
+      return result
+    })))
+}
+
 /** Every notification for the user, newest first. */
 export function deriveNotifications(
   userId: string,
@@ -304,6 +331,7 @@ export function deriveNotifications(
       const notification = fromEvent(sop, event, userId)
       if (notification) notifications.push(notification)
     }
+    notifications.push(...extensionNotifications(sop, userId))
     // A version-scoped frontend projection may look open at its historical
     // version. Keep its audit notifications, but never restart active reminders.
     if (reviewSopForUser(sop, userId)?.historical) continue

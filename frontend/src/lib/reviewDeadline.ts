@@ -1,7 +1,7 @@
 import type { InternalReviewerAssignment } from '../data/mock/types'
 import { fixedResponseDueDate } from './fixedResponseDeadline'
 import { isValidReviewDuration, REVIEW_DURATION_CONFIRM_ABOVE, requestDeadline } from './internalReviewStatus'
-import { addRiyadhCalendarDays, addRiyadhWorkingDays, endOfRiyadhDay, reviewWorkingDueDateFrom, WORKING_DAY_POLICY } from './riyadhWorkingDays'
+import { addRiyadhCalendarDays, addRiyadhWorkingDays, endOfRiyadhDay, isRiyadhWorkingDay, reviewWorkingDueDateFrom, riyadhDate, riyadhWorkingDaysBetween, WORKING_DAY_POLICY } from './riyadhWorkingDays'
 
 /** The database refused a change of deadline: this tab was behind (the reviewer finished, say). */
 export class ReviewDeadlineUnavailableError extends Error {}
@@ -83,4 +83,66 @@ export function previewReviewDeadline(
   const current = currentAt ? new Date(currentAt).getTime() : undefined
   const problem = due < now.getTime() ? 'past' : due === current ? 'unchanged' : undefined
   return { ...(problem ? { problem } : {}), dueDate, dueAt, shorter: current !== undefined && due < current, long: days > REVIEW_DURATION_CONFIRM_ABOVE }
+}
+
+/** The working days from the Riyadh date of acceptance (not counted) to a chosen date, or undefined if there is none. */
+function workingDaysTo(acceptedAt: string | undefined, isoDate: string): number | undefined {
+  if (!acceptedAt) return undefined
+  return riyadhWorkingDaysBetween(riyadhDate(new Date(acceptedAt)), isoDate)
+}
+
+export interface ReviewDeadlineDatePreview {
+  /** Why the date can't be used. */
+  problem?: 'invalid' | 'weekend' | 'too-early' | 'too-far' | 'past' | 'unchanged'
+  /** Working days from acceptance (that day not counted), shown next to the date and saved. */
+  days?: number
+  dueAt?: string
+  shorter: boolean
+  long: boolean
+}
+
+/**
+ * Edit Review Deadline with a date: a working day (Sunday to Thursday) after the acceptance date, at most
+ * 3,650 working days from it, ending at the end of that day in Riyadh. It is saved as that number of
+ * working days (change_review_deadline), so the date and the days always agree.
+ */
+export function previewReviewDeadlineDate(
+  request: Pick<InternalReviewerAssignment, 'acceptedAt' | 'responseDueDate' | 'responseDueAt' | 'reviewDueDate' | 'reviewDueAt'>,
+  isoDate: string,
+  now = new Date(),
+): ReviewDeadlineDatePreview {
+  const days = workingDaysTo(request.acceptedAt, isoDate)
+  if (days === undefined) return { problem: 'invalid', shorter: false, long: false }
+  if (!isRiyadhWorkingDay(isoDate)) return { problem: 'weekend', shorter: false, long: false }
+  if (days < 1) return { problem: 'too-early', shorter: false, long: false }
+  if (!isValidReviewDuration(days)) return { problem: 'too-far', days, shorter: false, long: false }
+  const preview = previewReviewDeadline(request, String(days), now)
+  return { ...(preview.problem ? { problem: preview.problem } : {}), days, dueAt: preview.dueAt, shorter: preview.shorter, long: preview.long }
+}
+
+export interface ExtensionDatePreview {
+  /** Why the date can't be asked for. */
+  problem?: 'invalid' | 'weekend' | 'not-later' | 'past' | 'too-far'
+  days?: number
+  dueAt?: string
+}
+
+/**
+ * The date a reviewer asks for (request_review_extension): a working day, later than the current review
+ * deadline, not passed, and within 3,650 working days of accepting.
+ */
+export function previewExtensionDate(
+  request: Pick<InternalReviewerAssignment, 'acceptedAt' | 'responseDueDate' | 'responseDueAt' | 'reviewDueDate' | 'reviewDueAt'>,
+  isoDate: string,
+  now = new Date(),
+): ExtensionDatePreview {
+  const days = workingDaysTo(request.acceptedAt, isoDate)
+  if (days === undefined) return { problem: 'invalid' }
+  if (!isRiyadhWorkingDay(isoDate)) return { problem: 'weekend' }
+  const dueAt = endOfRiyadhDay(isoDate)
+  const current = requestDeadline(request)?.dueAt
+  if (days < 1 || (current !== undefined && new Date(dueAt).getTime() <= new Date(current).getTime())) return { problem: 'not-later', days, dueAt }
+  if (new Date(dueAt).getTime() < now.getTime()) return { problem: 'past', days, dueAt }
+  if (!isValidReviewDuration(days)) return { problem: 'too-far', days, dueAt }
+  return { days, dueAt }
 }

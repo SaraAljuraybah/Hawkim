@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import type { Sop, User } from '../../data/mock/types'
-import { acceptInternalReview, addReviewComment, currentInternalRound, decideInternalReview, declineInternalReview, deleteReviewComment, editReviewComment, expireUnanswered, removeInternalReviewer, sendNewVersionForReview, startInternalReview } from '../../lib/internalReview'
+import { acceptInternalReview, acceptReviewExtension, addReviewComment, rejectReviewExtension, requestReviewExtension, currentInternalRound, decideInternalReview, declineInternalReview, deleteReviewComment, editReviewComment, expireUnanswered, removeInternalReviewer, sendNewVersionForReview, startInternalReview } from '../../lib/internalReview'
 import { reviewerCanOpenFile, withoutPrivateReviewComments } from '../../lib/reviewAccess'
 import { endOfRiyadhDay } from '../../lib/riyadhWorkingDays'
 import { uploadVersion } from '../../lib/workflow'
@@ -444,5 +444,69 @@ describe('PBI 30: what a reviewer sees, and comments while reviewing', () => {
     const after = render(<ReviewPage />)
     expect(after).not.toContain('>' + internalReviewEn.reviewerComments.add + '<')
     expect(after).toContain('Point one, edited')
+  })
+})
+
+describe('PBI 31 and 32: extension requests', () => {
+  const requestOf = (sop: Sop, userId: string) => currentInternalRound(sop)!.assignments.find((item) => item.userId === userId)!
+  // A working day two weeks after the reviewer's current deadline.
+  const later = (sop: Sop) => {
+    const due = new Date(requestOf(sop, 'reviewer-a').reviewDueAt!)
+    const date = new Date(due.getTime() + 14 * 24 * 60 * 60 * 1000)
+    while (date.getUTCDay() === 5 || date.getUTCDay() === 6) date.setUTCDate(date.getUTCDate() + 1)
+    return date.toISOString().slice(0, 10)
+  }
+  const asked = () => {
+    const sop = accept(start(), 'reviewer-a')
+    return requestReviewExtension(sop, 'reviewer-a', requestOf(sop, 'reviewer-a').id, later(sop), 'Need more time', environment())
+  }
+  const extensionOf = (sop: Sop) => requestOf(sop, 'reviewer-a').extensionRequests!.at(-1)!
+
+  it('offers Request Extension to an accepted reviewer only, then shows the open request instead', () => {
+    fixture.userId = 'reviewer-a'
+    fixture.sop = start()
+    expect(render(<ReviewPage />)).not.toContain('>' + internalReviewEn.extension.request + '<')
+    fixture.sop = accept(start(), 'reviewer-a')
+    expect(render(<ReviewPage />)).toContain('>' + internalReviewEn.extension.request + '<')
+    fixture.sop = asked()
+    const html = render(<ReviewPage />)
+    expect(html).not.toContain('>' + internalReviewEn.extension.request + '<')
+    expect(html).toContain('You asked to extend your review deadline to')
+  })
+
+  it('shows the main author the request with Accept and Reject; co-authors see it without the buttons; other reviewers never', () => {
+    fixture.sop = asked()
+    fixture.userId = 'author'
+    const page = render(<SopWorkflowPage />)
+    expect(page).toContain('>' + internalReviewEn.extensions.title + '<')
+    expect(page).toContain('Reviewer Alpha asks to extend their review deadline from')
+    expect(page).toContain('Reason: Need more time')
+    expect(page).toContain('aria-label="Accept the extension request from Reviewer Alpha"')
+    expect(page).toContain('aria-label="Reject the extension request from Reviewer Alpha"')
+    fixture.userId = 'coauthor'
+    const coauthor = render(<SopWorkflowPage />)
+    expect(coauthor).toContain('>' + internalReviewEn.extensions.title + '<')
+    expect(coauthor).not.toContain('aria-label="Accept the extension request from Reviewer Alpha"')
+  })
+
+  it('shows the reviewer a rejection with its justification, and lets them ask again', () => {
+    const sop = asked()
+    fixture.sop = rejectReviewExtension(sop, 'author', extensionOf(sop).id, 'The release date is fixed', environment())
+    fixture.userId = 'reviewer-a'
+    const html = render(<ReviewPage />)
+    expect(html).toContain('The author rejected your request to extend the review deadline to')
+    expect(html).toContain('Justification: The release date is fixed')
+    expect(html).toContain('>' + internalReviewEn.extension.request + '<')
+    fixture.userId = 'author'
+    expect(render(<SopWorkflowPage />)).not.toContain('>' + internalReviewEn.extensions.title + '<')
+  })
+
+  it("accepting moves the reviewer's deadline to the requested date", () => {
+    const sop = asked()
+    const accepted = acceptReviewExtension(sop, 'author', extensionOf(sop).id, environment())
+    expect(requestOf(accepted, 'reviewer-a').reviewDueAt).toBe(endOfRiyadhDay(later(sop)))
+    fixture.sop = accepted
+    fixture.userId = 'reviewer-a'
+    expect(render(<ReviewPage />)).toContain('The author accepted your request. Your review deadline is now')
   })
 })

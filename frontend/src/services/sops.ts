@@ -16,6 +16,7 @@ import {
   type InternalReviewDecision,
   type InternalReviewRound,
   type InternalReviewerAssignment,
+  type ReviewExtensionRequest,
   type Sop,
   type SopComment,
   type SopFileType,
@@ -50,7 +51,9 @@ const SOP_COLUMNS = `id, code, title, description, department_id, author_id, sta
   review_rounds!review_rounds_sop_id_fkey (id, version, status, requested_by, requested_at, closed_at,
     review_requests!review_requests_round_id_fkey (id, seq, reviewer_id, status, assigned_at, response_due_date, response_due_at,
       review_duration_days, accepted_at, review_due_date, review_due_at,${REQUEST_POLICY_COLUMN} decided_at, decline_reason, comment_id, withdrawn_at, expired_at,
-      removed_at, removed_by, removal_reason, status_before_removal)),
+      removed_at, removed_by, removal_reason, status_before_removal,
+      review_extension_requests!review_extension_requests_review_request_id_fkey (id, status, requested_due_date, requested_due_at,
+        previous_review_due_at, reason, created_at, decided_at, decided_by, justification))),
   sop_comments!sop_comments_sop_id_fkey (id, version, author_id, role, text, review_round_id, review_request_id, created_at),
   compliance_checks!compliance_checks_sop_id_fkey (id, sop_version, status, engine, triggered_by, started_at, completed_at, error_message,
     guideline_versions!compliance_checks_guideline_version_id_fkey (name, version),
@@ -108,6 +111,21 @@ export interface ReviewRequestRow {
   removed_by: string | null
   removal_reason: string | null
   status_before_removal: InternalReviewDecision | null
+  /** Only the reviewer, the main author and co-authors read them (RLS); others get an empty list. */
+  review_extension_requests?: ReviewExtensionRequestRow[]
+}
+
+export interface ReviewExtensionRequestRow {
+  id: string
+  status: ReviewExtensionRequest['status']
+  requested_due_date: string
+  requested_due_at: string
+  previous_review_due_at: string
+  reason: string
+  created_at: string
+  decided_at: string | null
+  decided_by: string | null
+  justification: string | null
 }
 
 export interface ReviewRoundRow {
@@ -217,6 +235,21 @@ function toEvent(row: TimelineEventRow): TimelineEvent {
 }
 
 /** Only the fields that are set, so a request looks like one made in the browser. */
+function toExtension(row: ReviewExtensionRequestRow): ReviewExtensionRequest {
+  return {
+    id: row.id,
+    status: row.status,
+    requestedDueDate: row.requested_due_date,
+    requestedDueAt: row.requested_due_at,
+    previousReviewDueAt: row.previous_review_due_at,
+    reason: row.reason,
+    createdAt: row.created_at,
+    ...(row.decided_at ? { decidedAt: row.decided_at } : {}),
+    ...(row.decided_by ? { decidedById: row.decided_by } : {}),
+    ...(row.justification ? { justification: row.justification } : {}),
+  }
+}
+
 function toRequest(row: ReviewRequestRow): InternalReviewerAssignment {
   const optional = {
     responseDueDate: row.response_due_date,
@@ -243,6 +276,9 @@ function toRequest(row: ReviewRequestRow): InternalReviewerAssignment {
     assignedAt: row.assigned_at,
     assignedDueDays: null,
     ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value != null)),
+    ...(row.review_extension_requests?.length
+      ? { extensionRequests: [...row.review_extension_requests].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toExtension) }
+      : {}),
   }
 }
 

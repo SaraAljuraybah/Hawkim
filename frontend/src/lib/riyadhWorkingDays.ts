@@ -84,3 +84,32 @@ export function endOfRiyadhDay(isoDate: string): string {
 export function reviewWorkingDueDateFrom(acceptedAt: string, days: number): string {
   return addRiyadhWorkingDays(riyadhDate(new Date(acceptedAt)), days)
 }
+
+/** A valid calendar date that falls Sunday to Thursday. */
+export function isRiyadhWorkingDay(isoDate: string): boolean {
+  try {
+    const day = dateOnly(isoDate).getUTCDay()
+    return day !== 5 && day !== 6
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Working days after one date up to and including another ("2026-12-10" → "2026-12-13", Thursday to
+ * Sunday, is 1), as hawkim_working_days_between counts them; 0 when the second isn't later. Above
+ * 3,650 it only says "more than 3,650". Undefined for an invalid date.
+ */
+export function riyadhWorkingDaysBetween(fromIsoDate: string, toIsoDate: string): number | undefined {
+  const calendarDays = calendarDaysBetween(fromIsoDate, toIsoDate)
+  if (calendarDays === undefined) return undefined
+  if (calendarDays <= 0) return 0
+  if (calendarDays > 5200) return 3651
+  const start = dateOnly(fromIsoDate).getTime()
+  let count = 0
+  for (let offset = 1; offset <= calendarDays; offset += 1) {
+    const day = new Date(start + offset * DAY_MS).getUTCDay()
+    if (day !== 5 && day !== 6) count += 1
+  }
+  return count
+}

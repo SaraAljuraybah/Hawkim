@@ -249,6 +249,30 @@ export interface InternalReviewerAssignment extends Omit<ReviewerAssignment, 'de
   declineReason?: string
   /** The comments of a return (required) or a completed review (optional). */
   commentId?: string
+  /** The reviewer's requests for a later review deadline (PBI 31), oldest first; only they, the main author and co-authors read them. */
+  extensionRequests?: ReviewExtensionRequest[]
+}
+
+/**
+ * A reviewer's request for a later review deadline, while their request is accepted. Pending until the
+ * main author accepts (the deadline moves to it) or rejects (with a justification); cancelled when the
+ * review ends for that request first.
+ */
+export interface ReviewExtensionRequest {
+  id: string
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled'
+  /** The date asked for (YYYY-MM-DD, a working day) and the end of that day in Riyadh. */
+  requestedDueDate: string
+  requestedDueAt: string
+  /** The review deadline when they asked. */
+  previousReviewDueAt: string
+  reason: string
+  createdAt: string
+  /** When it was accepted, rejected or cancelled. */
+  decidedAt?: string
+  decidedById?: string
+  /** Required when the main author rejects it. */
+  justification?: string
 }
 
 /** A reviewer's own closed request on an SOP they can no longer read: all they see of it (see my_closed_review_requests). */

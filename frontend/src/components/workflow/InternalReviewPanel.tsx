@@ -18,6 +18,7 @@ import { TextAreaField } from '../ui/TextAreaField'
 import { RequestStatusBadge, ReviewRequestDetails } from './ReviewRequestDetails'
 import { ReviewRequestsTable } from './ReviewRequestsTable'
 import { DecisionBadge } from './DecisionBadge'
+import { ExtensionRequests } from './ExtensionRequests'
 import { ReviewDeadlineDialog } from './ReviewDeadlineDialog'
 import { ReviewerDeadline } from './ReviewerDeadline'
 
@@ -108,6 +109,7 @@ export function InternalReviewPanel({ sop, canRemove, inactive = false, table = 
     {children}
     {/* Announced to screen readers only; the list itself shows the change. */}
     <div role="status" className="sr-only">{message}</div>
+    {table && !inactive && <ExtensionRequests sop={sop} canAnswer={canRemove} onAnswered={setMessage} />}
     {(table ? !tableRows : !reviewerIds.length) && !legacyReviewers.length && <p className="text-sm text-text-gray">{text.panel.noActive}</p>}
     {legacyReviewers.length > 0 && <ul className="space-y-4">{legacyReviewers.map((reviewer) => <li key={reviewer.userId} className="rounded-lg border border-beige p-4">
       <h3 className="mb-2 text-base font-semibold text-maroon">{nameOf(reviewer.userId)}</h3>

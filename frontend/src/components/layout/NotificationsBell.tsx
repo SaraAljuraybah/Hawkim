@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
   AlarmClock,
+  CalendarClock,
   BadgeCheck,
   Bell,
   BookOpen,
@@ -49,6 +50,8 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   response: MessageSquareReply,
   'review-deadline-changed': Clock,
   'review-duration-changed': Clock,
+  'review-extension-requested': CalendarClock,
+  'review-extension-rejected': CircleX,
   'sop-approved': BadgeCheck,
   'sop-published': BookOpen,
   'due-soon': Clock,
@@ -162,6 +165,10 @@ function NotificationsBellPanel({ onOpenLink }: { onOpenLink: (link: string) => 
       case 'review-duration-changed':
         return fill(t.reviewDurationChanged).replace('{days}', item.reviewDurationDays === 1 ? sopWorkflowEn.timeline.durationDay
           : sopWorkflowEn.timeline.durationDays.replace('{count}', String(item.reviewDurationDays ?? '')))
+      case 'review-extension-requested':
+        return fill(t.reviewExtensionRequested).replace('{date}', item.dueAt ? formatReviewDate(item.dueAt) : '')
+      case 'review-extension-rejected':
+        return fill(t.reviewExtensionRejected).replace('{date}', item.dueAt ? formatReviewDate(item.dueAt) : '')
       case 'sop-approved':
         return fill(t.approved)
       case 'sop-published':
