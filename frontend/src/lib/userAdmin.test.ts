@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Permission, Sop, User } from '../data/mock/types'
 import type { SopStatus } from '../types/status'
-import { changesEmail, changesPermissions, deleteBlockers, departmentsInDivision, divisionOptions, normalizePhone, permissionChangeBlockers, POSITION_MAX, userFormValues, validateNewUser, type AdminContext } from './userAdmin'
+import { changesEmail, changesPermissions, deleteBlockers, departmentsInDivision, divisionOptions, normalizePhone, permissionChangeBlockers, POSITION_MAX, staffDivisionChoices, userFormValues, validateNewUser, type AdminContext } from './userAdmin'
 
 /** A user in IT with these permissions. */
 function user(id: string, permissions: Permission[]): User {
@@ -336,3 +336,26 @@ describe('an email with capitals', () => {
     expect(validateNewUser({ ...person, email: 'Other@Hawkim.Demo' }, [taken], [{ id: 'home' }]).email).toBeUndefined()
   })
 })
+
+describe('the Add / Edit Staff divisions', () => {
+  it('lists every active division by name, those with no active department included', () => {
+    const departments = [
+      { divisionId: 'quality', divisionName: 'Quality' },
+      { divisionId: 'medical', divisionName: 'Medical', removedAt: '2026-11-01T00:00:00Z' },
+    ]
+    expect(staffDivisionChoices([{ id: 'test', name: 'test' }, { id: 'quality', name: 'Quality' }, { id: 'medical', name: 'Medical' }], departments)).toEqual([
+      { id: 'medical', name: 'Medical' },
+      { id: 'quality', name: 'Quality' },
+      { id: 'test', name: 'test' },
+    ])
+  })
+
+  it('still offers a department\'s division that the divisions list doesn\'t have', () => {
+    expect(staffDivisionChoices([], [{ divisionId: 'quality', divisionName: 'Quality' }])).toEqual([{ id: 'quality', name: 'Quality' }])
+  })
+
+  it('leaves the Submit dialogs\' list as it is: only divisions with departments', () => {
+    expect(divisionOptions([{ divisionId: 'quality', divisionName: 'Quality' }])).toEqual(['quality'])
+  })
+})
+

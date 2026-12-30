@@ -13,7 +13,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useOrganizationName } from '../hooks/useOrganizationName'
 import { departmentFilterGroups, isFiltering, ORGANIZATION_SORTS, organizationRows, organizationSortGroup, OTHERS_FILTER, ROLE_FILTERS, type OrganizationSort, type RoleFilter } from '../lib/organization'
 import { fetchOrganization, type OrganizationHierarchy } from '../services/organization'
-import { useDepartments } from '../state/departmentsContext'
+import { ORGANIZATION_CHANGED, organizationEvents } from '../services/organizationAdmin'
+import { ORGANIZATION_RELOAD_MS, useDepartments } from '../state/departmentsContext'
 import { useCurrentUser } from '../state/sessionContext'
 
 /** The page's heading: "{name} Structure", or "Organizational Structure" without a (non-blank) name. */
@@ -102,7 +103,9 @@ export function OrganizationContent({ state, reload }: { state: OrganizationLoad
  * ("/organizational-structure") and in the admin portal (`admin`, only the tab title differs).
  * The heading (and tab title) is "{organization name} Structure", from the same name as the top bar
  * (get_organization_name, readable by every active user); "Organizational Structure" while it loads
- * or when there is none.
+ * or when there is none. The structure is read again, without a loading screen, after a division or department is
+ * saved in this tab, on window focus and every 30 seconds (as the shared departments store), so a division added,
+ * renamed or deleted shows without a page reload; a failed read keeps what is shown.
  */
 export function OrganizationalStructurePage({ admin = false }: { admin?: boolean }) {
   const organization = useOrganizationName()
@@ -120,6 +123,25 @@ export function OrganizationalStructurePage({ admin = false }: { admin?: boolean
       () => { if (active) setLoaded({ userId: user.id, attempt, state: { status: 'error' } }) },
     )
     return () => { active = false }
+  }, [user.id, attempt])
+  useEffect(() => {
+    let current = 0
+    const refresh = () => {
+      const request = ++current
+      fetchOrganization().then(
+        (hierarchy) => { if (request === current) setLoaded({ userId: user.id, attempt, state: { status: 'ready', hierarchy } }) },
+        () => { /* the next save, focus or timer reads it again */ },
+      )
+    }
+    organizationEvents.addEventListener(ORGANIZATION_CHANGED, refresh)
+    window.addEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, ORGANIZATION_RELOAD_MS)
+    return () => {
+      ++current
+      organizationEvents.removeEventListener(ORGANIZATION_CHANGED, refresh)
+      window.removeEventListener('focus', refresh)
+      window.clearInterval(timer)
+    }
   }, [user.id, attempt])
   return (
     <div className="min-w-0">

@@ -188,6 +188,24 @@ export function divisionOptions(departments: Pick<Department, 'divisionId' | 'di
   return divisions
 }
 
+/**
+ * Add / Edit Staff's divisions: every active division, by name, those with no active departments yet included
+ * (the Department field then says the division has none).
+ */
+export function staffDivisionChoices(
+  divisions: { id: string; name: string }[],
+  departments: Pick<Department, 'divisionId' | 'divisionName' | 'removedAt'>[],
+): { id: string; name: string }[] {
+  const active = departments.filter((department) => !department.removedAt && department.divisionId)
+  const used = new Set(active.map((department) => department.divisionId!))
+  // A department's division is always offered, even if the divisions weren't read (as before this list).
+  const listed = new Set(divisions.map((division) => division.id))
+  const missing = [...used].filter((id) => !listed.has(id)).map((id) => ({ id, name: divisionNameIn(active, id) }))
+  return [...divisions, ...missing]
+    .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en'))
+    .map((division) => ({ id: division.id, name: division.name }))
+}
+
 /** The departments in this division ('': none yet). */
 export function departmentsInDivision<T extends Pick<Department, 'divisionId'>>(departments: T[], division: string): T[] {
   if (!division) return []

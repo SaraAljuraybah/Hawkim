@@ -8,9 +8,11 @@ import { AddUserPage } from './AddUserPage'
 const plain: Department = { id: 'plain', name: 'Plain Department', initials: 'PL', description: '' }
 let departments: Department[] = [plain]
 
+/** The store's active divisions for these departments: theirs (as before divisions were loaded on their own). */
+const divisionsOf = vi.hoisted(() => (list: { divisionId?: string; divisionName?: string; removedAt?: string }[]) => [...new Map(list.filter((item) => item.divisionId && !item.removedAt).map((item) => [item.divisionId!, { id: item.divisionId!, name: item.divisionName ?? item.divisionId! }])).values()])
 vi.mock('../../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))
 vi.mock('../../state/usersContext', () => ({ useUsers: () => ({ activeUsers: [], addUser: vi.fn() }) }))
-vi.mock('../../state/departmentsContext', () => ({ useDepartments: () => ({ activeDepartments: departments }) }))
+vi.mock('../../state/departmentsContext', () => ({ useDepartments: () => ({ activeDivisions: divisionsOf(departments), activeDepartments: departments }) }))
 
 const render = () => renderToStaticMarkup(<MemoryRouter><AddUserPage /></MemoryRouter>)
 const html = render()

@@ -65,7 +65,7 @@ interface UserFormProps {
 export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, onEdit, onSubmit, unsavedChanges, text, permissionOptions = STAFF_PERMISSIONS }: UserFormProps) {
   const content = adminEn.addUser
   const fieldText = text ?? content
-  const { activeDepartments } = useDepartments()
+  const { activeDepartments, activeDivisions } = useDepartments()
 
   const [values, setValues] = useState<NewUser>(initial)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -86,6 +86,9 @@ export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, 
   // The phone is compared as stored ("+9665" and the digits), so an untouched number is no change.
   const dirty = hasUnsavedChanges({ ...initial, divisionId: initial.divisionId ?? '' }, user)
   const departmentOptions = departmentsInDivision(activeDepartments, division).map((department) => ({ value: department.id, label: department.name }))
+  // A division with no departments yet can be chosen; the Department list then says so in place of options
+  // (announced when it opens), and Save keeps its "required" error.
+  const divisionHasNone = division !== '' && departmentOptions.length === 0
 
   const messages: Record<NewUserProblem, string> = {
     'name-required': fieldText.errors.nameRequired,
@@ -192,6 +195,7 @@ export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, 
       {!systemAdmin && (<>
       <DivisionField
         inputRef={divisionRef}
+        divisions={activeDivisions}
         departments={activeDepartments}
         content={content.division}
         value={division}
@@ -219,7 +223,7 @@ export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, 
         requiredMark
         disabled={!division}
         toggleLabel={content.department.toggle}
-        noMatchesText={content.department.noMatches}
+        noMatchesText={divisionHasNone ? content.department.divisionHasNone : content.department.noMatches}
         onChange={(departmentId) => change({ ...values, departmentId })}
         onBlur={(departmentId) => blur('departmentId', { ...user, departmentId })}
         className="mt-5"

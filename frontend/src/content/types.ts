@@ -1891,8 +1891,11 @@ export interface AdminAddUserContent {
   phone: { label: string; hint: string }
   /** Searchable list of divisions. */
   division: { label: string; placeholder: string; toggle: string; noMatches: string }
-  /** Searchable list of the chosen division's departments. */
-  department: { label: string; placeholder: string; selectDivisionFirst: string; toggle: string; noMatches: string }
+  /**
+   * Searchable list of the chosen division's departments. `divisionHasNone`: shown in the list, in place of options,
+   * when the chosen division has no departments yet.
+   */
+  department: { label: string; placeholder: string; selectDivisionFirst: string; toggle: string; noMatches: string; divisionHasNone: string }
   position: { label: string }
   permissions: { legend: string }
   submit: string

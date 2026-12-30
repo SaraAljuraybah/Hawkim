@@ -10,11 +10,13 @@ const medical: Department = { id: 'safety', name: 'Drug Safety', initials: 'DS',
 const medicalToo: Department = { ...medical, id: 'affairs', name: 'Medical Affairs' }
 const other: Department = { ...medical, id: 'it', name: 'Information Technology', divisionId: 'tech', divisionName: 'Technology Division' }
 const fixture = vi.hoisted(() => ({ users: [] as User[], titles: [] as string[] }))
+/** The store's active divisions for these departments: theirs (as before divisions were loaded on their own). */
+const divisionsOf = vi.hoisted(() => (list: { divisionId?: string; divisionName?: string; removedAt?: string }[]) => [...new Map(list.filter((item) => item.divisionId && !item.removedAt).map((item) => [item.divisionId!, { id: item.divisionId!, name: item.divisionName ?? item.divisionId! }])).values()])
 vi.mock('../../hooks/useDocumentTitle', () => ({ useDocumentTitle: (title?: string) => { if (title) fixture.titles.push(title) } }))
 vi.mock('../../state/usersContext', () => ({ useUsers: () => ({ users: fixture.users, activeUsers: fixture.users, updateUser: vi.fn(), deleteUser: vi.fn(), reactivateUser: vi.fn() }) }))
 vi.mock('../../state/sessionContext', () => ({ useCurrentUser: () => ({ id: 'admin' }) }))
 vi.mock('../../state/sopsContext', () => ({ useSops: () => ({ sops: [] }) }))
-vi.mock('../../state/departmentsContext', () => ({ useDepartments: () => ({ activeDepartments: [medical, medicalToo, other] }) }))
+vi.mock('../../state/departmentsContext', () => ({ useDepartments: () => ({ activeDivisions: divisionsOf([medical, medicalToo, other]), activeDepartments: [medical, medicalToo, other] }) }))
 
 const render = (id = 'rana') => renderToStaticMarkup(
   <MemoryRouter initialEntries={[adminUserEditPath(id)]}>

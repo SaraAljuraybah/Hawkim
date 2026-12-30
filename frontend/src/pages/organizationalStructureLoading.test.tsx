@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import type { OrganizationHierarchy } from '../services/organization'
+import { ORGANIZATION_CHANGED, organizationEvents } from '../services/organizationAdmin'
 import { OrganizationalStructurePage, type OrganizationLoadState } from './OrganizationalStructurePage'
 
 type Slot = { value?: unknown; initialized?: boolean; dependencies?: unknown[]; cleanup?: () => void }
@@ -29,6 +30,22 @@ vi.mock('react', async (original) => {
     },
   }
 })
+// A window for the page's refresh listeners (focus, and the 30-second timer); this file runs without a DOM.
+const win = vi.hoisted(() => {
+  const events = new EventTarget()
+  const timers = new Map<number, { run: () => void; ms: number }>()
+  let next = 0
+  return {
+    events, timers,
+    stub: {
+      addEventListener: (type: string, listener: EventListener) => events.addEventListener(type, listener),
+      removeEventListener: (type: string, listener: EventListener) => events.removeEventListener(type, listener),
+      setInterval: (run: () => void, ms: number) => { timers.set(++next, { run, ms }); return next },
+      clearInterval: (id: number) => { timers.delete(id) },
+    },
+  }
+})
+vi.stubGlobal('window', win.stub)
 function render() {
   host.index = 0
   const page = OrganizationalStructurePage({})
@@ -95,5 +112,44 @@ describe('organization loading and refetching', () => {
     finish(snapshot)
     await flush()
     expect(render().state).toEqual({ status: 'ready', hierarchy: { ...snapshot, departments: [] } })
+  })
+
+  it('reads the structure again without a loading screen after a save, on focus and every 30 seconds', async () => {
+    const renamed = { ...snapshot, divisions: [{ id: 'test', name: 'test', email: null }] }
+    host.load.mockResolvedValue(snapshot)
+    render(); await flush()
+    expect(render().state).toEqual({ status: 'ready', hierarchy: snapshot })
+    // A division saved in this tab.
+    host.load.mockResolvedValueOnce(renamed)
+    organizationEvents.dispatchEvent(new Event(ORGANIZATION_CHANGED))
+    expect(render().state).toEqual({ status: 'ready', hierarchy: snapshot })
+    await flush()
+    expect(render().state).toEqual({ status: 'ready', hierarchy: renamed })
+    // Window focus (a change in another tab, or by another admin).
+    host.load.mockResolvedValueOnce(snapshot)
+    win.events.dispatchEvent(new Event('focus'))
+    await flush()
+    expect(render().state).toEqual({ status: 'ready', hierarchy: snapshot })
+    // Every 30 seconds.
+    const timers = [...win.timers.values()]
+    expect(timers.map((timer) => timer.ms)).toEqual([30000])
+    host.load.mockResolvedValueOnce(renamed)
+    timers[0].run()
+    await flush()
+    expect(render().state).toEqual({ status: 'ready', hierarchy: renamed })
+  })
+
+  it('keeps what it shows when a background read fails, and stops listening when it closes', async () => {
+    host.load.mockResolvedValueOnce(snapshot).mockRejectedValueOnce(new Error('offline'))
+    render(); await flush()
+    win.events.dispatchEvent(new Event('focus'))
+    await flush()
+    expect(render().state).toEqual({ status: 'ready', hierarchy: snapshot })
+    host.slots.forEach((slot) => slot.cleanup?.())
+    expect(win.timers.size).toBe(0)
+    const calls = host.load.mock.calls.length
+    win.events.dispatchEvent(new Event('focus'))
+    organizationEvents.dispatchEvent(new Event(ORGANIZATION_CHANGED))
+    expect(host.load).toHaveBeenCalledTimes(calls)
   })
 })

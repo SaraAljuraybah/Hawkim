@@ -200,6 +200,7 @@ export const adminEn: AdminContent = {
       selectDivisionFirst: 'Select a Division First',
       toggle: 'Show departments',
       noMatches: 'No department matches. Choose one from the list.',
+      divisionHasNone: 'This division has no departments yet.',
     },
     position: { label: 'Position' },
     permissions: { legend: 'Permission' },

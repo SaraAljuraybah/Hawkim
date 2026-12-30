@@ -19,11 +19,14 @@ const fixture = vi.hoisted(() => ({
   sops: [] as Sop[],
   titles: [] as string[],
 }))
+/** The store's active divisions for these departments: theirs (as before divisions were loaded on their own). */
+const divisionsOf = vi.hoisted(() => (list: { divisionId?: string; divisionName?: string; removedAt?: string }[]) => [...new Map(list.filter((item) => item.divisionId && !item.removedAt).map((item) => [item.divisionId!, { id: item.divisionId!, name: item.divisionName ?? item.divisionId! }])).values()])
 vi.mock('../hooks/useDocumentTitle', () => ({ useDocumentTitle: (title?: string) => { if (title) fixture.titles.push(title) } }))
 vi.mock('../state/sessionContext', () => ({ useCurrentUser: () => fixture.user }))
 // The admin portal has no department provider: the admin pages must not use it.
 vi.mock('../state/activeDepartmentContext', () => ({ useActiveDepartment: () => { throw new Error('useActiveDepartment must be used inside <ActiveDepartmentProvider>') } }))
 vi.mock('../state/departmentsContext', () => ({ useDepartments: () => ({
+  activeDivisions: divisionsOf([fixture.it, fixture.other, fixture.removed]),
   getDepartment: (id: string) => [fixture.it, fixture.other].find((item) => item.id === id),
   nameOf: (id: string) => [fixture.it, fixture.other].find((item) => item.id === id)?.name ?? '',
   departments: [fixture.it, fixture.other, fixture.removed],

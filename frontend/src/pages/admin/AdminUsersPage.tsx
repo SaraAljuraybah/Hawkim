@@ -28,7 +28,7 @@ import { useDeadlineClock } from '../../hooks/useDeadlineClock'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useStaffInvitations } from '../../hooks/useStaffInvitations'
 import { formatDateTime } from '../../lib/format'
-import { departmentsKept, filterDepartmentsFrom, filterSelection, OTHERS_FILTER, ROLE_FILTERS, type RoleFilter } from '../../lib/organization'
+import { departmentsKept, filterSelection, organizationFilterData, OTHERS_FILTER, ROLE_FILTERS, type RoleFilter } from '../../lib/organization'
 import { listParam, readChoice, readList, updateParams } from '../../lib/pagination'
 import { adminUserEditPath, adminUserPath } from '../../lib/routes'
 import { filterInvitations, INVITATION_STATUSES, invitationRows, invitationStatus, invitedIds, type InvitationStatus } from '../../lib/staffInvitations'
@@ -74,7 +74,7 @@ export function AdminUsersPage() {
   useDocumentTitle(adminEn.pageTitle.replace('{page}', content.title))
   // Every profile (deactivated ones included); each tab shows its own staff.
   const { users: everyone, markInvitationCancelled } = useUsers()
-  const { activeDepartments, getDepartment } = useDepartments()
+  const { activeDepartments, activeDivisions, getDepartment } = useDepartments()
   const navigate = useNavigate()
   const arrived = (useLocation().state as AdminUsersLocationState | null)?.deleted
   const [notice, setNotice] = useState(arrived ?? '')
@@ -87,7 +87,8 @@ export function AdminUsersPage() {
   // The Filter is in the URL (`?division=a,b&dept=x,y&permission=author,reviewer`); the Department chips follow the
   // selected divisions, and choices no longer offered (an old link) are dropped.
   const [params, setParams] = useSearchParams()
-  const filterData = useMemo(() => filterDepartmentsFrom(activeDepartments), [activeDepartments])
+  // Every active division, those with no departments yet included (choosing one shows no staff).
+  const filterData = useMemo(() => organizationFilterData(activeDivisions, activeDepartments), [activeDivisions, activeDepartments])
   const { divisionChoices, divisions, groups: departmentGroups, departments: departmentIds } = useMemo(
     () => filterSelection(filterData, readList(params, 'division'), readList(params, 'dept')), [filterData, params])
   // An old link's ?permission=admin is ignored.

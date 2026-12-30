@@ -23,12 +23,14 @@ const fixture = vi.hoisted(() => ({
     { id: 'qa', name: 'Quality Assurance', initials: 'QA', description: '', divisionId: 'governance_quality_compliance', divisionName: 'Quality and Compliance' },
   ] as Department[],
 }))
+/** The store's active divisions for these departments: theirs (as before divisions were loaded on their own). */
+const divisionsOf = vi.hoisted(() => (list: { divisionId?: string; divisionName?: string; removedAt?: string }[]) => [...new Map(list.filter((item) => item.divisionId && !item.removedAt).map((item) => [item.divisionId!, { id: item.divisionId!, name: item.divisionName ?? item.divisionId! }])).values()])
 vi.mock('../../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))
 vi.mock('../../state/usersContext', () => ({ useUsers: () => ({ users: fixture.users, activeUsers: fixture.users, deleteUser: vi.fn(), reactivateUser: vi.fn() }) }))
 vi.mock('../../state/sessionContext', () => ({ useCurrentUser: () => fixture.users[0] }))
 vi.mock('../../state/sopsContext', () => ({ useSops: () => ({ sops: [] }) }))
 vi.mock('../../state/departmentsContext', () => ({
-  useDepartments: () => ({ activeDepartments: fixture.departments, getDepartment: (id: string) => fixture.departments.find((item) => item.id === id) }),
+  useDepartments: () => ({ activeDivisions: divisionsOf(fixture.departments), activeDepartments: fixture.departments, getDepartment: (id: string) => fixture.departments.find((item) => item.id === id) }),
 }))
 
 const render = (search = '') => renderToStaticMarkup(<MemoryRouter initialEntries={[`/admin/users${search}`]}><AdminUsersPage /></MemoryRouter>)

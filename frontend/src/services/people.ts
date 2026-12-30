@@ -9,7 +9,7 @@
  */
 
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import type { Department, DepartmentId, Permission, User } from '../data/mock/types'
+import type { Department, DepartmentId, Division, Permission, User } from '../data/mock/types'
 import { PERMISSIONS } from '../lib/userAdmin'
 import { supabase } from './supabase'
 
@@ -434,6 +434,18 @@ export function toDepartment(row: DepartmentRow): Department {
     ...(row.requires_compliance_check ? { requiresComplianceCheck: true } : {}),
     ...(row.division_id ? { divisionId: row.division_id, divisionName: row.division?.name ?? row.division_id } : {}),
   }
+}
+
+/**
+ * The organization's active divisions, by name, those without departments included (a deleted division has
+ * `is_active` false). Every signed-in user can read them (Organizational Structure reads the same table).
+ */
+export async function fetchDivisions(): Promise<Division[]> {
+  const { data, error } = await supabase().from('divisions').select('id, name, is_active').order('name')
+  if (error) throw new Error(error.message)
+  return (data as { id: string; name: string; is_active: boolean | null }[])
+    .filter((row) => row.is_active !== false)
+    .map((row) => ({ id: row.id, name: row.name }))
 }
 
 /** Every department, removed ones included (their names stay on old records), by name. */

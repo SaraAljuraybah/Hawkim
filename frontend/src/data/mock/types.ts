@@ -59,6 +59,12 @@ export interface DepartmentWorkflowConfiguration {
   requiresComplianceCheck?: boolean
 }
 
+/** One of the organization's active divisions (database `divisions`, `is_active` not false). */
+export interface Division {
+  id: string
+  name: string
+}
+
 export interface Department extends DepartmentWorkflowConfiguration {
   id: DepartmentId
   name: string

@@ -28,6 +28,8 @@ const fixture = vi.hoisted(() => ({
   popover: undefined as undefined | { sections: FilterSection[]; onClear?: () => void },
   clearFilters: undefined as undefined | (() => void),
 }))
+/** The store's active divisions for these departments: theirs (as before divisions were loaded on their own). */
+const divisionsOf = vi.hoisted(() => (list: { divisionId?: string; divisionName?: string; removedAt?: string }[]) => [...new Map(list.filter((item) => item.divisionId && !item.removedAt).map((item) => [item.divisionId!, { id: item.divisionId!, name: item.divisionName ?? item.divisionId! }])).values()])
 vi.mock('react-router-dom', async (original) => ({
   ...(await original<typeof import('react-router-dom')>()),
   useSearchParams: () => [fixture.rendered, (next: URLSearchParams | ((current: URLSearchParams) => URLSearchParams)) => {
@@ -47,6 +49,7 @@ vi.mock('../components/ui/Button', () => ({
 vi.mock('../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))
 vi.mock('../state/sessionContext', () => ({ useCurrentUser: () => fixture.user }))
 vi.mock('../state/departmentsContext', () => ({ useDepartments: () => ({
+  activeDivisions: divisionsOf(fixture.departments),
   departments: fixture.departments,
   getDepartment: (id: string) => fixture.departments.find((item) => item.id === id),
   nameOf: (id: string) => fixture.departments.find((item) => item.id === id)?.name ?? '',

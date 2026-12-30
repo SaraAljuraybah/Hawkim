@@ -13,6 +13,8 @@ const fixture = vi.hoisted(() => ({
   departments: [] as Department[],
   invitations: { status: 'ready' as 'loading' | 'ready' | 'failed', invitations: [] as StaffInvitation[] },
 }))
+/** The store's active divisions for these departments: theirs (as before divisions were loaded on their own). */
+const divisionsOf = vi.hoisted(() => (list: { divisionId?: string; divisionName?: string; removedAt?: string }[]) => [...new Map(list.filter((item) => item.divisionId && !item.removedAt).map((item) => [item.divisionId!, { id: item.divisionId!, name: item.divisionName ?? item.divisionId! }])).values()])
 vi.mock('../../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))
 vi.mock('../../hooks/useStaffInvitations', () => ({
   useStaffInvitations: () => ({ ...fixture.invitations, reload: vi.fn(), resend: vi.fn(), cancel: vi.fn() }),
@@ -23,7 +25,7 @@ vi.mock('../../state/usersContext', () => ({
 vi.mock('../../state/sessionContext', () => ({ useCurrentUser: () => fixture.users[0] }))
 vi.mock('../../state/sopsContext', () => ({ useSops: () => ({ sops: [] }) }))
 vi.mock('../../state/departmentsContext', () => ({
-  useDepartments: () => ({ activeDepartments: fixture.departments, getDepartment: (id: string) => fixture.departments.find((item) => item.id === id) }),
+  useDepartments: () => ({ activeDivisions: divisionsOf(fixture.departments), activeDepartments: fixture.departments, getDepartment: (id: string) => fixture.departments.find((item) => item.id === id) }),
 }))
 
 const sentAgo = (ms: number): StaffInvitation => {

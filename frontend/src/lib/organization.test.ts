@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Permission } from '../data/mock/types'
 import type { OrganizationEmployee, OrganizationHierarchy } from '../services/organization'
-import { departmentFilterGroups, isFiltering, matchesDivisionDepartmentFilter, overflows, matchesRoles, matchesSearch, ORGANIZATION_SORTS, organizationRows, organizationSortGroup, OTHERS_FILTER, type OrganizationFilters, type OrganizationSort } from './organization'
+import { departmentFilterGroups, filterDepartmentsFrom, filterSelection, organizationFilterData, isFiltering, matchesDivisionDepartmentFilter, overflows, matchesRoles, matchesSearch, ORGANIZATION_SORTS, organizationRows, organizationSortGroup, OTHERS_FILTER, type OrganizationFilters, type OrganizationSort } from './organization'
 
 const person = (id: string, name: string, permissions: Permission[] = [], email = `${id}@test.invalid`): OrganizationEmployee =>
   ({ id, name, initials: 'XX', email, permissions })
@@ -248,3 +248,30 @@ describe('Organizational Structure keeps its Department chips', () => {
     expect(departmentFilterGroups(hierarchy, []).map((g) => g.id)).toEqual(['ops', 'qual'])
   })
 })
+
+describe('the whole-organization filter (Staff, and the System Admin\'s SOP Directory)', () => {
+  const divisions = [{ id: 'quality', name: 'Quality' }, { id: 'test', name: 'test' }]
+  const departments = [
+    { id: 'qa', name: 'Quality Assurance', divisionId: 'quality' },
+    { id: 'old', name: 'Old', divisionId: 'quality', removedAt: '2026-11-01T00:00:00Z' },
+  ]
+
+  it('offers every active division, those with no departments yet included, and the active departments', () => {
+    const data = organizationFilterData(divisions, departments)
+    expect(data.divisions).toEqual(divisions)
+    expect(data.departments).toEqual([{ id: 'qa', name: 'Quality Assurance', divisionId: 'quality' }])
+    const { divisionChoices } = filterSelection(data, [], [])
+    expect(divisionChoices.map((choice) => choice.label)).toEqual(['Quality', 'test'])
+  })
+
+  it('keeps an empty division selected, with no Department chips under it (so the list shows "no results")', () => {
+    const selection = filterSelection(organizationFilterData(divisions, departments), ['test'], [])
+    expect(selection.divisions).toEqual(['test'])
+    expect(selection.groups).toEqual([])
+  })
+
+  it('differs from the departments-only filter, which leaves empty divisions out (the non-admin SOP Directory)', () => {
+    expect(filterDepartmentsFrom(departments.map((department) => ({ ...department, divisionName: 'Quality' }))).divisions).toEqual([{ id: 'quality', name: 'Quality' }])
+  })
+})
+

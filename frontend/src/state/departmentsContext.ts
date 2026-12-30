@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Department, DepartmentId, DepartmentWorkflowConfiguration, User } from '../data/mock/types'
+import type { Department, DepartmentId, DepartmentWorkflowConfiguration, Division, User } from '../data/mock/types'
 import type { DepartmentInput, DepartmentRulesData } from '../lib/departmentAdmin'
 import type { LoadStatus } from './useLoadAfterSignIn'
 
@@ -16,13 +16,19 @@ export interface DepartmentsStore {
   departments: Department[]
   /** Departments in use (not removed): every list, select and page. */
   activeDepartments: Department[]
+  /**
+   * The organization's active divisions, by name, those with no departments yet included: the one source of
+   * every division list (filters, Add / Edit Staff). Each list decides whether to show the empty ones.
+   */
+  activeDivisions: Division[]
   /** A department by id, removed or not. */
   getDepartment: (id: DepartmentId | undefined) => Department | undefined
   /** A department's name ('' if unknown). */
   nameOf: (id: DepartmentId | undefined) => string
   /**
-   * Reloads the departments from the database. Called after an admin saves or deletes a
-   * department through the management RPCs, so every screen shows the saved list.
+   * Reloads the departments and divisions from the database. Called after an admin saves or deletes a
+   * division or department through the management RPCs, and on window focus and every 30 seconds, so every
+   * screen shows the saved lists (changes from another tab or admin included) without a page reload.
    */
   reload: () => Promise<void>
 
@@ -35,6 +41,9 @@ export interface DepartmentsStore {
   /** Removes an empty department (no members, SOPs, access or pending requests). */
   removeDepartment: (id: DepartmentId, actor: DepartmentActor & DepartmentRulesData) => void
 }
+
+/** How often the departments and divisions are read again while the app is open (as Divisions and Departments). */
+export const ORGANIZATION_RELOAD_MS = 30000
 
 export const DepartmentsContext = createContext<DepartmentsStore | null>(null)
 

@@ -215,7 +215,29 @@ export function matchesDivisionDepartmentFilter(
   return divisions.includes(group)
 }
 
-/** The Division and Department filter's data from a list of departments: the active ones and their divisions. */
+/**
+ * The Division and Department filter's data from the organization's active divisions and departments: every
+ * active division, those with no departments yet included (choosing one shows the usual "no results" message),
+ * and the active departments. Used by the filters that offer the whole organization (Staff, and the System
+ * Admin's SOP Directory). Organizational Structure and Divisions and Departments read their own divisions, which
+ * include the empty ones too.
+ */
+export function organizationFilterData(
+  divisions: { id: string; name: string }[],
+  departments: { id: string; name: string; divisionId?: string; removedAt?: string }[],
+): FilterDepartments {
+  return {
+    divisions: divisions.map((division) => ({ id: division.id, name: division.name })),
+    departments: departments.filter((department) => !department.removedAt)
+      .map((department) => ({ id: department.id, name: department.name, divisionId: department.divisionId })),
+  }
+}
+
+/**
+ * The Division and Department filter's data from a list of departments: the active ones and their divisions
+ * (a division shows only through its departments). For a filter limited to some departments, such as the SOP
+ * Directory of someone who isn't the System Admin (only the departments they can access).
+ */
 export function filterDepartmentsFrom(
   departments: { id: string; name: string; divisionId?: string; divisionName?: string; removedAt?: string }[],
 ): FilterDepartments {

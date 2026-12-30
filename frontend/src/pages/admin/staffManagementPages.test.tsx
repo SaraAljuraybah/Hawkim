@@ -12,12 +12,14 @@ import { UserDetailsPage } from './UserDetailsPage'
 
 const home: Department = { id: 'home', name: 'Home', initials: 'HM', description: '' }
 const fixture = vi.hoisted(() => ({ user: null as User | null }))
+/** The store's active divisions for these departments: theirs (as before divisions were loaded on their own). */
+const divisionsOf = vi.hoisted(() => (list: { divisionId?: string; divisionName?: string; removedAt?: string }[]) => [...new Map(list.filter((item) => item.divisionId && !item.removedAt).map((item) => [item.divisionId!, { id: item.divisionId!, name: item.divisionName ?? item.divisionId! }])).values()])
 vi.mock('../../hooks/useDocumentTitle', () => ({ useDocumentTitle: () => {} }))
 vi.mock('../../state/usersContext', () => ({ useUsers: () => ({ users: [fixture.user], activeUsers: [fixture.user], deleteUser: vi.fn(), reactivateUser: vi.fn() }) }))
 vi.mock('../../state/sessionContext', () => ({ useCurrentUser: () => ({ id: 'admin' }) }))
 vi.mock('../../state/sopsContext', () => ({ useSops: () => ({ sops: [] }) }))
 vi.mock('../../state/departmentsContext', () => ({
-  useDepartments: () => ({ activeDepartments: [home], getDepartment: (id: string) => (id === 'home' ? home : undefined) }),
+  useDepartments: () => ({ activeDivisions: divisionsOf([home]), activeDepartments: [home], getDepartment: (id: string) => (id === 'home' ? home : undefined) }),
 }))
 
 beforeEach(() => {

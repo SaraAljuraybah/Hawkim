@@ -11,7 +11,7 @@ import type { Department } from '../data/mock/types'
 import type { MySopSort } from '../lib/mySops'
 import { clampPage, listParam, pageCount, pageSlice, rememberedPagesFor, resultsParams, tabSwitch, updateParams, type RememberedPages } from '../lib/pagination'
 import { ALL_DEPARTMENTS, DIRECTORY_URL_DEFAULTS, EVERY_SOP, filterDirectorySops, readDirectoryUrl, RECENT_MONTHS, recentSince } from '../lib/sopDirectory'
-import { departmentsKept, filterDepartmentsFrom, filterSelection } from '../lib/organization'
+import { departmentsKept, filterDepartmentsFrom, filterSelection, organizationFilterData } from '../lib/organization'
 import { devSampleCount, devSampleSops } from '../lib/devSampleSops'
 import { directorySopsFor } from '../lib/sopAccess'
 import { adminSopPath, sopPath } from '../lib/routes'
@@ -73,7 +73,7 @@ function SopDirectory({ activeDepartment, admin = false }: { activeDepartment: D
 
   const { sops } = useSops()
   const user = useCurrentUser()
-  const { departments, getDepartment } = useDepartments()
+  const { departments, activeDivisions, getDepartment } = useDepartments()
 
   // The tab, search, sort and page are kept in the URL, so a refresh or Back restores them.
   const [params, setParams] = useSearchParams()
@@ -102,14 +102,14 @@ function SopDirectory({ activeDepartment, admin = false }: { activeDepartment: D
   // doesn't narrow it.
   const authorized = useMemo(() => directorySopsFor(listSops, user), [listSops, user])
   // The Filter (Division and Department chips, as on Organizational Structure). The System Admin's offers every
-  // active division and department; everyone else's their home department (whose published SOPs belong here, even
+  // active division (those with no departments yet included) and department; everyone else's their home department (whose published SOPs belong here, even
   // before there are any) and the departments they can see SOPs from, with those departments' divisions. A choice
   // with no SOPs shows the "no SOPs match" message. Choices that no longer exist (an old link) are dropped.
   const filterData = useMemo(() => {
-    if (admin) return filterDepartmentsFrom(departments)
+    if (admin) return organizationFilterData(activeDivisions, departments)
     const offered = new Set([user.departmentId, ...authorized.map((sop) => sop.departmentId)])
     return filterDepartmentsFrom(departments.filter((department) => offered.has(department.id)))
-  }, [admin, departments, authorized, user.departmentId])
+  }, [admin, activeDivisions, departments, authorized, user.departmentId])
   // The Department chips follow the selected divisions; a selected department no longer offered is dropped.
   const { divisionChoices, divisions: filterDivisions, groups: departmentGroups, departments: filterDepartments } = useMemo(
     () => filterSelection(filterData, urlDivisions, urlDepartments), [filterData, urlDivisions, urlDepartments])
