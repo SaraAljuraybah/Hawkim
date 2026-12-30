@@ -2,9 +2,10 @@ import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { KeyRound } from 'lucide-react'
 import { FormDialog } from '../ui/FormDialog'
+import { NewPasswordFields } from '../ui/NewPasswordFields'
 import { PasswordField } from '../ui/PasswordField'
 import type { ProfileContent } from '../../content/types'
-import { changePasswordProblems, PASSWORD_MIN_LENGTH } from '../../lib/newPassword'
+import { changePasswordProblems } from '../../lib/newPassword'
 import { changePassword } from '../../services/auth'
 
 type Field = 'current' | 'next' | 'confirm'
@@ -16,7 +17,8 @@ const FIELDS: readonly Field[] = ['current', 'next', 'confirm']
 /**
  * Change Password from My Profile: current, new and confirmation fields. A field is checked when it loses
  * focus, then as the fields change (the new password against the current one, the confirmation against the
- * new one); Save checks all three. The new
+ * new one); Save checks all three. The new password and its confirmation are NewPasswordFields, with the password
+ * rules checklist that updates as they type (Save stays enabled). The new
  * password is only saved once Supabase Auth confirms the current one (services/auth.ts); otherwise
  * nothing changes and the dialog says why. The typed passwords stay in this component's state and
  * are cleared whenever the dialog closes.
@@ -37,7 +39,6 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
   const confirmRef = useRef<HTMLInputElement>(null)
   const failureRef = useRef<HTMLDivElement>(null)
   const refs = { current: currentRef, next: nextRef, confirm: confirmRef }
-  const min = String(PASSWORD_MIN_LENGTH)
 
   /** Each field's problem with these values (undefined: none). */
   function errorsFor(input: Record<Field, string>): Errors {
@@ -46,7 +47,7 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
       current: problems.current && content.errors.currentRequired,
       next:
         problems.password === 'required' ? content.errors.nextRequired
-          : problems.password === 'too-short' ? content.errors.tooShort.replace('{min}', min)
+          : problems.password === 'rules' ? content.errors.rulesNotMet
             : problems.sameAsCurrent ? content.errors.sameAsCurrent
               : undefined,
       confirm: problems.confirm && content.errors[problems.confirm === 'required' ? 'confirmRequired' : 'mismatch'],
@@ -99,6 +100,7 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
     if (result.reason === 'wrong-current') showFieldError('current', content.errors.currentIncorrect)
     else if (result.reason === 'same-password') showFieldError('next', content.errors.sameAsCurrent)
     else if (result.reason === 'weak-password') showFieldError('next', content.errors.weak)
+    else if (result.reason === 'breached-password') showFieldError('next', content.errors.breached)
     else {
       const messages = {
         'too-many-attempts': content.errors.tooManyAttempts,
@@ -137,12 +139,11 @@ export function ChangePasswordDialog({ open, content, onClose, onChanged }: {
       <PasswordField ref={currentRef} {...eye} name="currentPassword" label={content.current} autoComplete="current-password"
         error={errors.current} value={values.current} onChange={(event) => change('current', event.target.value)}
         onBlur={() => blur('current')} />
-      <PasswordField ref={nextRef} {...eye} name="newPassword" label={content.next} autoComplete="new-password"
-        hint={content.hint.replace('{min}', min)} error={errors.next} value={values.next} onChange={(event) => change('next', event.target.value)}
-        onBlur={() => blur('next')} />
-      <PasswordField ref={confirmRef} {...eye} name="confirmPassword" label={content.confirm} autoComplete="new-password"
-        error={errors.confirm} value={values.confirm} onChange={(event) => change('confirm', event.target.value)}
-        onBlur={() => blur('confirm')} />
+      <NewPasswordFields passwordRef={nextRef} confirmRef={confirmRef} password={values.next} confirm={values.confirm}
+        labels={{ password: content.next, confirm: content.confirm, show: content.show, hide: content.hide }}
+        errors={{ password: errors.next, confirm: errors.confirm }}
+        onPasswordChange={(value) => change('next', value)} onConfirmChange={(value) => change('confirm', value)}
+        onPasswordBlur={() => blur('next')} onConfirmBlur={() => blur('confirm')} />
       {/* Stays mounted while the dialog is open, so a failure is announced; it also adds space above the buttons */}
       <div ref={failureRef} role="alert" tabIndex={-1} className="rounded-lg focus:outline-none">
         {failure && <p className="rounded-lg border border-status-rejected-fg/25 bg-status-rejected-bg px-3.5 py-2.5 text-sm font-medium text-status-rejected-fg">{failure}</p>}

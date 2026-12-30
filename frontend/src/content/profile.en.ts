@@ -1,9 +1,9 @@
 /*
- * English content for My Profile and Set New Password.
+ * English content for My Profile, Set New Password and the password rules checklist.
  * Same pattern as the other content files — no hard-coded text in components.
  */
 
-import type { ProfileContent, ResetPasswordContent } from './types'
+import type { PasswordRulesContent, ProfileContent, ResetPasswordContent } from './types'
 
 export const profileEn: ProfileContent = {
   pageTitle: 'My Profile | Hawkim',
@@ -21,7 +21,6 @@ export const profileEn: ProfileContent = {
       current: 'Current Password',
       next: 'New Password',
       confirm: 'Confirm New Password',
-      hint: 'At least {min} characters.',
       show: 'Show password',
       hide: 'Hide password',
       cancel: 'Cancel',
@@ -32,11 +31,12 @@ export const profileEn: ProfileContent = {
         currentRequired: 'Enter your current password.',
         currentIncorrect: 'Incorrect password.',
         nextRequired: 'Enter a new password.',
-        tooShort: 'Enter at least {min} characters.',
+        rulesNotMet: 'Your new password doesn’t meet all the rules below.',
         confirmRequired: 'Enter your new password again.',
         mismatch: 'The passwords do not match.',
         sameAsCurrent: 'Choose a password different from your current one.',
-        weak: 'This password is too weak. Choose a longer or stronger one.',
+        weak: 'This password doesn’t meet the password rules. Choose a stronger one.',
+        breached: 'This password has appeared in a data breach. Choose a different one.',
         tooManyAttempts: 'Too many attempts right now. Please wait a while and try again.',
         notConnected: 'We could not connect. Check your connection and try again.',
         sessionEnded: 'Your session has ended. Sign in again to change your password.',
@@ -52,17 +52,17 @@ export const resetPasswordEn: ResetPasswordContent = {
   title: 'Set New Password',
   text: 'Enter your new password twice.',
   passwordLabel: 'New Password',
-  passwordHint: 'At least {min} characters.',
   confirmLabel: 'Confirm New Password',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
   save: 'Save Password',
   errors: {
     passwordRequired: 'Enter a new password.',
-    passwordTooShort: 'Enter at least {min} characters.',
+    passwordRulesNotMet: 'Your password doesn’t meet all the rules below.',
     confirmRequired: 'Enter your new password again.',
     mismatch: 'The passwords do not match.',
-    weakPassword: 'This password is too weak. Choose a longer or stronger one.',
+    weakPassword: 'This password doesn’t meet the password rules. Choose a stronger one.',
+    breachedPassword: 'This password has appeared in a data breach. Choose a different one.',
     samePassword: 'Choose a password different from your current one.',
     tooManyAttempts: 'Too many attempts right now. Please wait a while and try again.',
     notConnected: 'We could not connect. Check your connection and try again.',
@@ -86,4 +86,19 @@ export const resetPasswordEn: ResetPasswordContent = {
     /** After a Forgot password reset: ends the recovery session, then opens Sign In. */
     signInAgain: { label: 'Sign In Again', href: '/login' },
   },
+}
+
+/** The checklist under every new password (Set New Password and Change Password). */
+export const passwordRulesEn: PasswordRulesContent = {
+  listLabel: 'Password rules',
+  rules: {
+    length: 'At least {min} characters',
+    upper: 'At least one uppercase letter (A–Z)',
+    lower: 'At least one lowercase letter (a–z)',
+    number: 'At least one number (0–9)',
+    special: 'At least one special character, such as ! @ # $ % & *',
+  },
+  match: 'Passwords match',
+  status: { met: 'Met', notMet: 'Not met', notYet: 'Not met yet' },
+  announcement: '{status}: {rule}.',
 }

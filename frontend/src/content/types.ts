@@ -216,8 +216,6 @@ export interface ProfileContent {
       current: string
       next: string
       confirm: string
-      /** `{min}` is replaced. */
-      hint: string
       /** Accessible names of the eye button while the password is hidden / visible. */
       show: string
       hide: string
@@ -227,16 +225,19 @@ export interface ProfileContent {
       saving: string
       /** Accessible name of the × button. */
       close: string
-      /** `{min}` is replaced in tooShort. */
       errors: {
         currentRequired: string
         currentIncorrect: string
         nextRequired: string
-        tooShort: string
+        /** On Save while the new password doesn't meet every rule in the checklist. */
+        rulesNotMet: string
         confirmRequired: string
         mismatch: string
         sameAsCurrent: string
+        /** The server refused the password as too weak. */
         weak: string
+        /** The server refused it as one found in a data breach. */
+        breached: string
         tooManyAttempts: string
         notConnected: string
         sessionEnded: string
@@ -253,19 +254,20 @@ export interface ResetPasswordContent {
   title: string
   text: string
   passwordLabel: string
-  /** `{min}` is the shortest password allowed. */
-  passwordHint: string
   confirmLabel: string
   showPassword: string
   hidePassword: string
   save: string
   errors: {
     passwordRequired: string
-    /** `{min}` is the shortest password allowed. */
-    passwordTooShort: string
+    /** On Save while the password doesn't meet every rule in the checklist. */
+    passwordRulesNotMet: string
     confirmRequired: string
     mismatch: string
+    /** The server refused the password as too weak. */
     weakPassword: string
+    /** The server refused it as one found in a data breach. */
+    breachedPassword: string
     samePassword: string
     tooManyAttempts: string
     notConnected: string
@@ -277,6 +279,20 @@ export interface ResetPasswordContent {
   cancelled: { title: string; text: string; action: LinkContent }
   /** `signInAgain`: after a Forgot password reset (signs out of the recovery session, then opens Sign In). */
   saved: { title: string; text: string; dashboard: LinkContent; signIn: LinkContent; signInAgain: LinkContent }
+}
+
+/** The password rules checklist under a new password (components/ui/NewPasswordFields.tsx). */
+export interface PasswordRulesContent {
+  /** Accessible name of the list of rules. */
+  listLabel: string
+  /** One line per rule (lib/newPassword.ts); `{min}` is the shortest password allowed. */
+  rules: { length: string; upper: string; lower: string; number: string; special: string }
+  /** Under the confirmation field. */
+  match: string
+  /** Read before each rule by screen readers: met, not met, and not met yet (nothing typed in that field). */
+  status: { met: string; notMet: string; notYet: string }
+  /** What the live region says for each rule that changed after typing pauses; `{status}` and `{rule}` are replaced. */
+  announcement: string
 }
 
 export interface ForgotPasswordContent {

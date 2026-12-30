@@ -8,7 +8,7 @@
  * Supabase keeps only its session tokens, in sessionStorage (see services/supabase.ts).
  */
 
-import { isAuthApiError, isAuthRetryableFetchError, isAuthSessionMissingError, type AuthError } from '@supabase/supabase-js'
+import { isAuthApiError, isAuthRetryableFetchError, isAuthSessionMissingError, isAuthWeakPasswordError, type AuthError } from '@supabase/supabase-js'
 import type { User } from '../data/mock/types'
 import { FORGOT_PASSWORD_RESET_PATH } from '../lib/routes'
 import { confirmAccountActivated, markAccountActivated } from './invitations'
@@ -134,8 +134,12 @@ export async function startPasswordRecovery(hash: string): Promise<boolean> {
   }
 }
 
-/** Why a new password could not be saved. 'expired': the recovery session is gone. */
-export type NewPasswordFailureReason = PasswordEmailFailureReason | 'weak-password' | 'same-password' | 'expired'
+/**
+ * Why a new password could not be saved. 'weak-password': Supabase Auth refused it under the project's password
+ * rules; 'breached-password': it refused it as a password found in a data breach (leaked-password protection).
+ * 'expired': the recovery session is gone.
+ */
+export type NewPasswordFailureReason = PasswordEmailFailureReason | 'weak-password' | 'breached-password' | 'same-password' | 'expired'
 
 /** Saves the new password for the recovery session's account. */
 export async function setNewPassword(password: string): Promise<{ ok: true } | { ok: false; reason: NewPasswordFailureReason }> {
@@ -147,6 +151,8 @@ export async function setNewPassword(password: string): Promise<{ ok: true } | {
       await confirmAccountActivated()
       return { ok: true }
     }
+    // A weak password is never "Check your connection": its reasons say whether it was found in a breach.
+    if (isAuthWeakPasswordError(error)) return { ok: false, reason: error.reasons.includes('pwned') ? 'breached-password' : 'weak-password' }
     if (error.code === 'weak_password') return { ok: false, reason: 'weak-password' }
     if (error.code === 'same_password') return { ok: false, reason: 'same-password' }
     // reauthentication_needed: the project requires a recent sign-in to change a password.

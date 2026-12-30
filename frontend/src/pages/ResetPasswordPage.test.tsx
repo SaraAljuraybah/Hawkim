@@ -6,6 +6,7 @@ import { newPasswordProblems } from '../lib/newPassword'
 import { FORGOT_PASSWORD_RESET_PATH, isForgotPasswordReset, profilePathFor, RESET_PASSWORD_PATH } from '../lib/routes'
 import { NewPasswordForm, ResetPasswordPage } from './ResetPasswordPage'
 import { passwordSavedAction } from '../lib/passwordSaved'
+import source from './ResetPasswordPage.tsx?raw'
 
 vi.mock('../services/auth', () => ({ restoreSession: vi.fn(), setNewPassword: vi.fn(), startPasswordRecovery: vi.fn() }))
 vi.mock('../state/sessionContext', () => ({ useSession: () => ({ signIn: vi.fn() }) }))
@@ -27,14 +28,34 @@ describe('Set New Password', () => {
     }
     expect(html).toContain(`>${resetPasswordEn.passwordLabel}<`)
     expect(html).toContain(`>${resetPasswordEn.confirmLabel}<`)
-    expect(html).toContain('At least 6 characters.')
+    expect(html).not.toContain('At least 6 characters')
   })
 
-  it('checks that both passwords are there, long enough and match', () => {
+  it('shows the shared password rules checklist (first password and Forgot password use this form)', () => {
+    const html = renderToStaticMarkup(<NewPasswordForm onSaved={() => {}} onExpired={() => {}} />)
+    expect(html).toContain('aria-label="Password rules"')
+    for (const rule of ['At least 8 characters', 'At least one uppercase letter (A–Z)', 'At least one lowercase letter (a–z)', 'At least one number (0–9)', 'Passwords match']) {
+      expect(html).toContain(rule)
+    }
+    expect(html.match(/aria-live="polite"/g)).toHaveLength(1)
+    // Save stays enabled: the rules are checked, and explained, on Save.
+    const save = html.match(/<button type="submit"[^>]*>/)![0]
+    expect(save).not.toMatch(/ (?:disabled|aria-disabled)=/)
+  })
+
+  it('checks that both passwords are there, meet every rule and match', () => {
     expect(newPasswordProblems('', '')).toEqual({ password: 'required', confirm: 'required' })
-    expect(newPasswordProblems('short', 'short')).toEqual({ password: 'too-short' })
-    expect(newPasswordProblems('long enough', 'different')).toEqual({ confirm: 'mismatch' })
-    expect(newPasswordProblems('long enough', 'long enough')).toEqual({})
+    expect(newPasswordProblems('short', 'short')).toEqual({ password: 'rules' })
+    expect(newPasswordProblems('Hawkim-2026', 'different')).toEqual({ confirm: 'mismatch' })
+    expect(newPasswordProblems('Hawkim-2026', 'Hawkim-2026')).toEqual({})
+    expect(resetPasswordEn.errors.passwordRulesNotMet).toBe('Your password doesn’t meet all the rules below.')
+  })
+
+  it('explains a password the server refuses, never as a connection problem', () => {
+    expect(resetPasswordEn.errors.weakPassword).toBe('This password doesn’t meet the password rules. Choose a stronger one.')
+    expect(resetPasswordEn.errors.breachedPassword).toBe('This password has appeared in a data breach. Choose a different one.')
+    expect(source).toContain("else if (result.reason === 'weak-password') showErrors({ password: content.errors.weakPassword })")
+    expect(source).toContain("else if (result.reason === 'breached-password') showErrors({ password: content.errors.breachedPassword })")
   })
 
   it('sends a new request to the person\'s own profile page', () => {

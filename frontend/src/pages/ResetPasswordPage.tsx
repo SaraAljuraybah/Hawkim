@@ -5,10 +5,10 @@ import { useLocation } from 'react-router-dom'
 import { MessageScreen } from '../components/layout/MessageScreen'
 import { Button } from '../components/ui/Button'
 import { PageLoading } from '../components/ui/PageLoading'
-import { PasswordField } from '../components/ui/PasswordField'
+import { NewPasswordFields } from '../components/ui/NewPasswordFields'
 import { resetPasswordEn } from '../content/profile.en'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { newPasswordProblems, PASSWORD_MIN_LENGTH } from '../lib/newPassword'
+import { newPasswordProblems } from '../lib/newPassword'
 import { passwordSavedAction, type PasswordSavedStage } from '../lib/passwordSaved'
 import { isForgotPasswordReset, profilePathFor } from '../lib/routes'
 import { linkStage } from '../lib/invitations'
@@ -17,7 +17,10 @@ import { useSession } from '../state/sessionContext'
 
 const content = resetPasswordEn
 
-/** The two password fields; `onSaved` runs once the new password is saved. */
+/**
+ * The two password fields with the password rules checklist (NewPasswordFields); `onSaved` runs once the new
+ * password is saved. Save stays enabled: it checks the rules and the confirmation, and shows what's wrong.
+ */
 export function NewPasswordForm({ onSaved, onExpired }: { onSaved: () => void | Promise<void>; onExpired: () => void }) {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -43,7 +46,7 @@ export function NewPasswordForm({ onSaved, onExpired }: { onSaved: () => void | 
     const problems = newPasswordProblems(password, confirm)
     if (problems.password || problems.confirm) {
       showErrors({
-        password: problems.password && content.errors[problems.password === 'required' ? 'passwordRequired' : 'passwordTooShort'].replace('{min}', String(PASSWORD_MIN_LENGTH)),
+        password: problems.password && content.errors[problems.password === 'required' ? 'passwordRequired' : 'passwordRulesNotMet'],
         confirm: problems.confirm && content.errors[problems.confirm === 'required' ? 'confirmRequired' : 'mismatch'],
       })
       return
@@ -55,27 +58,25 @@ export function NewPasswordForm({ onSaved, onExpired }: { onSaved: () => void | 
       return
     }
     setSaving(false)
-    const messages: Record<Exclude<NewPasswordFailureReason, 'expired' | 'weak-password' | 'same-password'>, string> = {
+    const messages: Record<Exclude<NewPasswordFailureReason, 'expired' | 'weak-password' | 'breached-password' | 'same-password'>, string> = {
       'too-many-attempts': content.errors.tooManyAttempts,
       'not-connected': content.errors.notConnected,
       failed: content.errors.failed,
     }
     if (result.reason === 'expired') onExpired()
     else if (result.reason === 'weak-password') showErrors({ password: content.errors.weakPassword })
+    else if (result.reason === 'breached-password') showErrors({ password: content.errors.breachedPassword })
     else if (result.reason === 'same-password') showErrors({ password: content.errors.samePassword })
     else setFailure(messages[result.reason])
   }
 
-  const eye = { showLabel: content.showPassword, hideLabel: content.hidePassword }
   return (
     <form noValidate onSubmit={submit} className="w-[min(24rem,calc(100vw-2rem))] space-y-5 text-left">
       {failure && <p role="alert" className="text-sm text-status-rejected-fg">{failure}</p>}
-      <PasswordField ref={passwordRef} {...eye} name="newPassword" label={content.passwordLabel} autoComplete="new-password" required
-        hint={content.passwordHint.replace('{min}', String(PASSWORD_MIN_LENGTH))} error={errors.password} value={password}
-        onChange={(event) => { setPassword(event.target.value); setErrors((current) => ({ ...current, password: undefined })) }} />
-      <PasswordField ref={confirmRef} {...eye} name="confirmPassword" label={content.confirmLabel} autoComplete="new-password" required
-        error={errors.confirm} value={confirm}
-        onChange={(event) => { setConfirm(event.target.value); setErrors((current) => ({ ...current, confirm: undefined })) }} />
+      <NewPasswordFields passwordRef={passwordRef} confirmRef={confirmRef} password={password} confirm={confirm} errors={errors}
+        labels={{ password: content.passwordLabel, confirm: content.confirmLabel, show: content.showPassword, hide: content.hidePassword }}
+        onPasswordChange={(value) => { setPassword(value); setErrors((current) => ({ ...current, password: undefined })) }}
+        onConfirmChange={(value) => { setConfirm(value); setErrors((current) => ({ ...current, confirm: undefined })) }} />
       <Button type="submit" className="w-full" aria-disabled={saving || undefined}>
         {saving && <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" strokeWidth={1.75} />}
         {content.save}

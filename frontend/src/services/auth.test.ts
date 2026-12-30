@@ -1,4 +1,4 @@
-import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
+import { AuthApiError, AuthRetryableFetchError, AuthWeakPasswordError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { User } from '../data/mock/types'
 import { changePassword, recoveryTokens, restoreSession, sendPasswordResetEmail, setNewPassword, signIn, signOut, startPasswordRecovery } from './auth'
@@ -153,6 +153,10 @@ describe('changing a password by email link', () => {
 
   it.each([
     ['weak-password', new AuthApiError('Password is too weak', 422, 'weak_password')],
+    ['weak-password', new AuthWeakPasswordError('Password should contain at least one character of each', 422, ['characters'])],
+    ['weak-password', new AuthWeakPasswordError('Password should be at least 8 characters', 422, ['length'])],
+    ['breached-password', new AuthWeakPasswordError('Password is known to be weak and easy to guess', 422, ['pwned'])],
+    ['breached-password', new AuthWeakPasswordError('Password is too weak', 422, ['length', 'pwned'])],
     ['same-password', new AuthApiError('Same password', 422, 'same_password')],
     ['expired', new AuthApiError('Session expired', 403, 'session_expired')],
     ['too-many-attempts', tooMany],
@@ -237,6 +241,10 @@ describe('changing the password', () => {
 
   it.each([
     ['weak-password', new AuthApiError('Password is too weak', 422, 'weak_password')],
+    ['weak-password', new AuthWeakPasswordError('Password should contain at least one character of each', 422, ['characters'])],
+    ['weak-password', new AuthWeakPasswordError('Password should be at least 8 characters', 422, ['length'])],
+    ['breached-password', new AuthWeakPasswordError('Password is known to be weak and easy to guess', 422, ['pwned'])],
+    ['breached-password', new AuthWeakPasswordError('Password is too weak', 422, ['length', 'pwned'])],
     ['same-password', new AuthApiError('Same password', 422, 'same_password')],
     ['expired', new AuthApiError('Reauthentication needed', 400, 'reauthentication_needed')],
     ['expired', new AuthApiError('Session expired', 403, 'session_expired')],
