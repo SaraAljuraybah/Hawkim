@@ -263,6 +263,10 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('save_department(text,text,text,text,text,timestamp with time zone,text)', 'public.save_department(null, ''Iso New'', ''INW'', '''', {division}, null, '''')', true, null),
   ('save_division(text,text,text,text,timestamp with time zone)', 'public.save_division({division}, ''X'', '''', '''', now())', true, null),
   ('save_organization_profile(text,text,text,text,text,text)', 'public.save_organization_profile(''Iso B'', ''b@test.invalid'', ''B.'', ''Road'', null, null)', false, null),
+  -- 20261230120000: the location (National address or Google Maps link). Saves the caller's own organization only;
+  -- nothing of A's in the answer.
+  ('save_organization_profile(text,text,text,text,text,text,text,text,text,text,text)',
+   'public.save_organization_profile(''Iso B'', ''b@test.invalid'', ''B.'', ''national'', ''1234'', ''Road'', ''District'', ''City'', ''12345'', null, null)', false, null),
   ('save_user(uuid,text,text,text,text,text[],text,text[])', 'public.save_user({author}, ''X'', ''+966512345699'', ''Officer'', {b_department}, array[''author''], {b_department}, array[''author''])', true, null),
   ('set_employee_positions(uuid,text[])', 'public.set_employee_positions({author}, array[''X''])', true, null),
   ('set_organization_name(text)', 'public.set_organization_name(''Iso B'')', false, null),

@@ -20,7 +20,7 @@ end;
 $$;
 create function pg_temp.submit(p_organization text, p_email text, p_organization_email text) returns uuid language sql as $$
   select public.submit_access_request(p_organization, 'Request Person', null, p_email, '+966500000000', 10, null, repeat('a', 64),
-    p_organization_email, 'King Fahd Road, Riyadh', null, null, 'A test organization.');
+    p_organization_email, 'national', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', null, null, 'A test organization.');
 $$;
 grant execute on function pg_temp.expect_error(text, text, text), pg_temp.submit(text, text, text) to public;
 
@@ -79,11 +79,11 @@ do $$
 declare f record;
 begin
   select p.prosecdef, p.proconfig into f from pg_proc p
-  where p.oid = 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)'::regprocedure;
+  where p.oid = 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)'::regprocedure;
   assert f.prosecdef, 'security definer';
   assert f.proconfig = array['search_path=""'], 'search_path ' || coalesce(f.proconfig::text, 'null');
-  assert not has_function_privilege('anon', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute'), 'anon';
-  assert not has_function_privilege('authenticated', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute'), 'authenticated';
+  assert not has_function_privilege('anon', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute'), 'anon';
+  assert not has_function_privilege('authenticated', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute'), 'authenticated';
 end;
 $$;
 

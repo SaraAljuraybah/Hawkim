@@ -201,7 +201,10 @@ await check('21./22. Request Hawkim: accepting creates a new organization with i
   const email = `e2e-request-${run}@test.invalid`
   const id = await ok(service.rpc('submit_access_request', { p_organization: `E2E Org ${run}`, p_contact_name: 'Request Person', p_job_title: 'Quality Lead',
     p_email: email, p_phone: '+966500000000', p_approx_users: 5, p_message: null, p_token_hash: hash,
-    p_organization_email: 'info@organization.test', p_organization_address: 'King Fahd Road, Riyadh', p_organization_maps_url: null,
+    // 20261230120000: the location, one of two (here the National address; the Google Maps link left empty).
+    p_organization_email: 'info@organization.test', p_organization_location: 'national',
+    p_organization_building_number: '1234', p_organization_street_name: 'King Fahd Road', p_organization_district: 'Al Olaya',
+    p_organization_city: 'Riyadh', p_organization_postal_code: '12345', p_organization_maps_url: null,
     p_organization_website: null, p_organization_description: 'A test organization.' }), 'submit')
   const { user } = await ok(service.auth.admin.createUser({ email, email_confirm: true }), 'auth user')
   await ok(service.rpc('accept_access_request', { p_id: id, p_token_hash: hash, p_user_id: user.id, p_department: home }), 'accept')

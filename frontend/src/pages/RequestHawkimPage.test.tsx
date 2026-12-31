@@ -30,9 +30,9 @@ describe('Request Hawkim page', () => {
 
   it('marks the required fields like the other forms, and labels the message (Optional) with a counter', () => {
     const marks = html.match(/<span[^>]*text-status-rejected-fg[^>]*>\*<\/span>/g) ?? []
-    // Organization name, Organization email, the Address group's title, Description, Approximate number of users,
-    // and the contact person's Name, Email and Phone (no Position).
-    expect(marks).toHaveLength(8)
+    // Organization name, Organization email, Location, the five National address fields (chosen first), Description,
+    // Approximate number of users, and the contact person's Name, Email and Phone (no Position).
+    expect(marks).toHaveLength(13)
     expect(html).toContain('>Message (Optional)<')
     expect(html).not.toContain('>Optional.<')
     expect(html).toContain('0 / 2000')
@@ -45,37 +45,62 @@ describe('Request Hawkim page', () => {
 
   it('asks for the organization and its details first, then the contact person, then the message', () => {
     expect([...html.matchAll(/<(?:input|textarea)[^>]*name="([^"]+)"/g)].map((match) => match[1])).toEqual([
-      'organization', 'organizationEmail', 'organizationAddress', 'organizationMapsUrl',
+      'organization', 'organizationEmail', 'organizationLocation', 'organizationLocation',
+      'organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity', 'organizationPostalCode',
       'organizationWebsite', 'organizationDescription', 'approxUsers', 'contactName', 'email', 'phone', 'message', 'website',
     ])
     // The Contact person group's fields are just Name, Email and Phone: its legend gives the context.
     expect(html).not.toContain('Contact person email')
     expect(html).toContain('>Website (Optional)<')
     expect(html).toContain('0 / 1000')
-    // The organization email and the description are required; the website and the two Address boxes are not.
+    // The organization email, the National address (chosen first) and the description are required; the website is not.
     const control = (name: string) => html.match(new RegExp(`<(?:input|textarea)[^>]*name="${name}"[^>]*>`))![0]
-    for (const name of ['organizationEmail', 'organizationDescription']) expect(control(name)).toContain('required=""')
-    for (const name of ['organizationAddress', 'organizationMapsUrl', 'organizationWebsite']) expect(control(name)).not.toContain('required=""')
-    expect(control('organizationMapsUrl')).toContain('type="url"')
+    for (const name of ['organizationEmail', 'organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity', 'organizationPostalCode', 'organizationDescription']) expect(control(name)).toContain('required=""')
+    expect(control('organizationWebsite')).not.toContain('required=""')
     expect(control('organizationWebsite')).toContain('type="url"')
   })
 
-  it('puts the address and the Google Maps link in one required Address group, "or" between them, the rule as a hint', () => {
-    const box = html.match(/<fieldset aria-describedby[^>]*>(.*?)<\/fieldset>/)![0]
-    expect(box).toMatch(/<legend[^>]*>Address<span aria-hidden="true"[^>]*>\*<\/span><\/legend>/)
-    const hintId = box.match(/<p id="([^"]+)"[^>]*>Enter an address, a Google Maps link, or both\.<\/p>/)![1]
-    expect(box).toMatch(new RegExp(`^<fieldset aria-describedby="${hintId}"`))
-    for (const name of ['organizationAddress', 'organizationMapsUrl']) {
-      expect(box).toMatch(new RegExp(`<input[^>]*aria-describedby="${hintId}[^"]*"[^>]*name="${name}"`))
-    }
-    expect(box).toMatch(/<span aria-hidden="true"[^>]*>or<\/span>/)
+  it('asks for the location with two radio buttons (one choice) in a group with a legend, no hint; the National address first', () => {
+    const group = html.match(/<fieldset class="[^"]*"><legend[^>]*>Location<.*?<\/fieldset>/)![0]
+    expect(group).toMatch(/<legend[^>]*>Location<span aria-hidden="true" class="ml-0\.5 text-status-rejected-fg">\*<\/span><\/legend>/)
+    expect(html).not.toContain('Choose one')
+    const radios = [...group.matchAll(/<input type="radio"[^>]*>/g)].map((match) => match[0])
+    for (const radio of radios) expect(radio).toContain('name="organizationLocation"')
+    expect(radios.map((radio) => radio.match(/value="([^"]+)"/)![1])).toEqual(['national', 'maps'])
+    expect(radios[0]).toContain('checked=""')
+    expect(radios[1]).not.toContain('checked=""')
+    expect(group).toContain('>National address</span>')
+    expect(group).toContain('>Google Maps link</span>')
+    // The radio buttons name the fields they show; a polite live region (empty until the choice changes) announces them.
+    const controls = radios[0].match(/aria-controls="([^"]+)"/)![1]
+    expect(radios[1]).toContain(`aria-controls="${controls}"`)
+    const shown = html.slice(html.indexOf(`<div id="${controls}"`))
+    for (const name of ['organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity', 'organizationPostalCode']) expect(shown).toContain(`name="${name}"`)
+    expect(group).toContain('<p aria-live="polite" class="sr-only"></p>')
+    expect(requestHawkimEn.location.shown).toEqual({
+      national: 'The five National address fields are shown.', maps: 'The Google Maps link field is shown.',
+    })
+    // Only the chosen location's fields: no Google Maps link field while the National address is chosen.
+    expect(html).not.toContain('name="organizationMapsUrl"')
+    expect(requestHawkimEn.fields.organizationMapsUrl).toBe('Google Maps link')
   })
 
-  it('puts the fields in two bordered groups styled like the Address group was: Organization, then Contact person', () => {
+  it('asks for the building number and postal code with the number keyboard and their digits as hints', () => {
+    const control = (name: string) => html.match(new RegExp(`<input[^>]*name="${name}"[^>]*>`))![0]
+    for (const [name, hint] of [['organizationBuildingNumber', '4 digits'], ['organizationPostalCode', '5 digits']]) {
+      expect(control(name)).toContain('inputMode="numeric"')
+      const described = control(name).match(/aria-describedby="([^"]+)"/)![1]
+      expect(html).toContain(`<p id="${described.split(' ')[0]}"`)
+      expect(html).toContain(`>${hint}</p>`)
+    }
+    for (const name of ['organizationStreetName', 'organizationDistrict', 'organizationCity']) expect(control(name)).toContain('maxLength="100"')
+  })
+
+  it('puts the fields in two bordered groups: Organization, then Contact person', () => {
     const groups = [...html.matchAll(/<fieldset class="min-w-0 rounded-lg border border-beige p-4 "><legend class="px-1 text-sm font-bold text-maroon">([^<]+)<\/legend>/g)].map((match) => match[1])
     expect(groups).toEqual(['Organization', 'Contact person'])
     const organization = html.slice(html.indexOf('>Organization</legend>'), html.indexOf('>Contact person</legend>'))
-    for (const name of ['organization', 'organizationEmail', 'organizationAddress', 'organizationMapsUrl', 'organizationWebsite', 'organizationDescription', 'approxUsers']) {
+    for (const name of ['organization', 'organizationEmail', 'organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity', 'organizationPostalCode', 'organizationWebsite', 'organizationDescription', 'approxUsers']) {
       expect(organization).toContain(`name="${name}"`)
     }
     const contact = html.slice(html.indexOf('>Contact person</legend>'), html.indexOf('name="message"'))
@@ -84,17 +109,21 @@ describe('Request Hawkim page', () => {
     expect(html.indexOf('>Contact person</legend>')).toBeLessThan(html.indexOf('name="message"'))
   })
 
-  it('keeps Address as a sub-group of Organization, without a second border, its legend like a field label', () => {
-    const address = html.match(/<fieldset aria-describedby="[^"]+" class="([^"]*)"><legend class="([^"]*)">Address/)!
-    expect(address[1]).not.toContain('border')
-    expect(address[2]).toBe('mb-1.5 text-sm font-medium text-maroon')
+  it('keeps the location choice inside Organization, without a second border, its legend like a field label', () => {
+    const location = html.match(/<fieldset class="([^"]*)"><legend class="([^"]*)">Location/)!
+    expect(location[1]).not.toContain('border')
+    expect(location[2]).toBe('mb-1.5 text-sm font-medium text-maroon')
+    expect(html.indexOf('>Organization</legend>')).toBeLessThan(html.indexOf('>Location<'))
+    expect(html.indexOf('>Location<')).toBeLessThan(html.indexOf('>Contact person</legend>'))
   })
 
   it('keeps the required asterisks', () => {
-    for (const label of ['Organization name', 'Organization email', 'Description', 'Approximate number of users', 'Name', 'Email', 'Phone']) {
+    for (const label of [
+      'Organization name', 'Organization email', 'Location', 'Building number', 'Street name', 'District', 'City', 'Postal code',
+      'Description', 'Approximate number of users', 'Name', 'Email', 'Phone',
+    ]) {
       expect(html).toContain(`>${label}<span aria-hidden="true" class="ml-0.5 text-status-rejected-fg">*</span>`)
     }
-    expect(html).toMatch(/>Address<span aria-hidden="true" class="ml-0.5 text-status-rejected-fg">\*<\/span><\/legend>/)
   })
 
   it('labels the contact person\'s fields Name, Email and Phone inside the Contact person group, which names them for screen readers', () => {

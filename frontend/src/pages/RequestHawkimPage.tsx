@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { LoaderCircle } from 'lucide-react'
 import { MessageScreen } from '../components/layout/MessageScreen'
 import { PageBackLink } from '../components/layout/PageBackLink'
 import { Button } from '../components/ui/Button'
-import { EitherFieldGroup } from '../components/ui/EitherFieldGroup'
 import { FieldGroup } from '../components/ui/FieldGroup'
 import { PhoneField } from '../components/ui/PhoneField'
+import { RadioGroup } from '../components/ui/RadioGroup'
 import { TextAreaField } from '../components/ui/TextAreaField'
 import { TextField } from '../components/ui/TextField'
 import { FORM_CARD } from '../components/ui/formCard'
@@ -14,7 +14,7 @@ import { requestHawkimEn } from '../content/accessRequest.en'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import {
   failureField,
-  leavesAddressGroup,
+  LOCATION_FIELDS,
   recheckedOnChange,
   REQUEST_ERROR_ORDER,
   requestProblems,
@@ -23,7 +23,7 @@ import {
   type RequestValues,
   type FieldProblem,
 } from '../lib/accessRequest'
-import { ORGANIZATION_DETAIL_MAX } from '../lib/organizationDetails'
+import { ORGANIZATION_DETAIL_MAX, ORGANIZATION_LOCATIONS, type OrganizationLocation } from '../lib/organizationDetails'
 import { submitAccessRequest, type SubmitFailure } from '../services/accessRequests'
 
 const content = requestHawkimEn
@@ -31,9 +31,13 @@ const content = requestHawkimEn
 const MESSAGE_MAX = 2000
 const EMPTY: RequestValues = {
   organization: '', contactName: '', email: '', phone: '',
-  organizationEmail: '', organizationAddress: '', organizationMapsUrl: '', organizationWebsite: '', organizationDescription: '',
+  organizationEmail: '', organizationMapsUrl: '', organizationWebsite: '', organizationDescription: '',
+  organizationBuildingNumber: '', organizationStreetName: '', organizationDistrict: '', organizationCity: '', organizationPostalCode: '',
   approxUsers: '', message: '',
+  // The National address is chosen first; the Google Maps link is the other choice.
+  organizationLocation: 'national',
 }
+const locationOptions = ORGANIZATION_LOCATIONS.map((value) => ({ value, label: content.location.options[value] }))
 /**
  * A field's error. The Contact person group's fields are labelled only Name, Email and Phone, so their
  * "required" names the contact person; every other message reads the same for any field.
@@ -43,11 +47,10 @@ function errorText(field: RequestField, problem: FieldProblem): string {
   return content.errors[problem]
 }
 type Problems = ReturnType<typeof requestProblems>
-/** The message shown for a field or for the Address group, with these problems (undefined: none). */
+/** The message shown for a field, with these problems (undefined: none). */
 function messageFor(key: RequestErrorKey, problems: Problems): string | undefined {
   const problem = problems[key]
-  if (!problem) return undefined
-  return key === 'addressGroup' ? content.errors.addressGroup : errorText(key, problem)
+  return problem ? errorText(key, problem) : undefined
 }
 /**
  * Pressing a way off the page (Back to Home) doesn't take focus from the field being typed in, so the field
@@ -69,6 +72,9 @@ export function RequestHawkimPage() {
   const website = useRef<HTMLInputElement>(null)
   const refs = useRef<Partial<Record<RequestField, HTMLInputElement | HTMLTextAreaElement | null>>>({})
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const locationFieldsId = useId()
+  // Read out after the location choice changes: which fields are shown now.
+  const [locationShown, setLocationShown] = useState('')
 
   // The form's first field.
   useEffect(() => refs.current.organization?.focus(), [])
@@ -87,7 +93,7 @@ export function RequestHawkimPage() {
     const next = { ...values, [field]: event.target.value }
     const problems = requestProblems(next)
     const rechecked = recheckedOnChange(field)
-    for (const key of rechecked) if (key !== 'addressGroup') fromServer.current.delete(key)
+    for (const key of rechecked) fromServer.current.delete(key)
     setValues(next)
     setErrors((current) => {
       const updated = { ...current }
@@ -98,18 +104,26 @@ export function RequestHawkimPage() {
       return updated
     })
   }
-  // Leaving a field checks it. Leaving the Address group (not just moving between its two boxes) checks the group.
-  const check = (field: RequestField) => (event?: FocusEvent) => {
+  // The location: one of two. What was typed for the other one stays (it is shown again if chosen again) but is
+  // neither checked nor sent; its errors are cleared while it is hidden.
+  const chooseLocation = (location: OrganizationLocation) => {
+    setValues((current) => ({ ...current, organizationLocation: location }))
+    setErrors((current) => {
+      const updated = { ...current }
+      for (const key of [...LOCATION_FIELDS.national, ...LOCATION_FIELDS.maps]) {
+        updated[key] = undefined
+        fromServer.current.delete(key)
+      }
+      return updated
+    })
+    setLocationShown(content.location.shown[location])
+  }
+  // Leaving a field checks it.
+  const check = (field: RequestField) => () => {
     if (fromServer.current.has(field)) return
     const problems = requestProblems(values)
-    const nextField = (Object.keys(refs.current) as RequestField[]).find((key) => refs.current[key] === event?.relatedTarget)
-    const group = leavesAddressGroup(field, nextField)
-    setTouched((current) => ({ ...current, [field]: true, ...(group && { addressGroup: true }) }))
-    setErrors((current) => ({
-      ...current,
-      [field]: messageFor(field, problems),
-      ...(group && { addressGroup: messageFor('addressGroup', problems) }),
-    }))
+    setTouched((current) => ({ ...current, [field]: true }))
+    setErrors((current) => ({ ...current, [field]: messageFor(field, problems) }))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -120,11 +134,10 @@ export function RequestHawkimPage() {
     setTouched(Object.fromEntries(REQUEST_ERROR_ORDER.map((key) => [key, true])))
     const first = REQUEST_ERROR_ORDER.find((key) => problems[key])
     if (first) {
-      // Render the messages before moving focus, so screen readers announce the first one. The Address group's
-      // "required" has its own message, and focus goes to its first box.
+      // Render the messages before moving focus, so screen readers announce the first one.
       flushSync(() => setErrors(Object.fromEntries(REQUEST_ERROR_ORDER.map((key) => [key, messageFor(key, problems)]))))
       fromServer.current.clear()
-      refs.current[first === 'addressGroup' ? 'organizationAddress' : first]?.focus()
+      refs.current[first]?.focus()
       return
     }
     setSending(true)
@@ -163,8 +176,7 @@ export function RequestHawkimPage() {
     )
   }
 
-  // Required (with the red asterisk) unless `required: false` is passed: the website, and the two boxes of the
-  // Address group (the asterisk is on the group's title).
+  // Required (with the red asterisk) unless `required: false` is passed: the website.
   const field = (name: Exclude<RequestField, 'message' | 'organizationDescription'>, props: Record<string, unknown> = {}) => (
     <TextField
       ref={(element: HTMLInputElement | null) => { refs.current[name] = element }}
@@ -186,8 +198,8 @@ export function RequestHawkimPage() {
       <MessageScreen title={content.title} text={content.text} logoAlt={content.logoAlt}>
       <form noValidate onSubmit={submit} className={`${FORM_CARD} w-[min(30rem,calc(100vw-2rem))] space-y-5 text-left`}>
         {failure && <p role="alert" className="text-sm text-status-rejected-fg">{failure}</p>}
-        {/* The organization first, then its contact person, each in a bordered group like the Address one
-            used to be. Address is a sub-group inside Organization, without a box of its own (no double border). */}
+        {/* The organization first, then its contact person, each in a bordered group. The location choice is inside
+            Organization, without a box of its own (no double border). */}
         <FieldGroup legend={content.groups.organization}>
           {field('organization', { autoComplete: 'organization', maxLength: 200 })}
           {/* The organization's details, with the Organization Profile's rules. */}
@@ -195,17 +207,33 @@ export function RequestHawkimPage() {
             type: 'email', autoCapitalize: 'none', spellCheck: false, maxLength: ORGANIZATION_DETAIL_MAX.email,
             placeholder: content.fields.organizationEmailPlaceholder,
           })}
-          <EitherFieldGroup legend={content.addressGroup.title} hint={content.addressGroup.hint} orLabel={content.addressGroup.or}
-            requiredMark nested error={errors.addressGroup}
-            first={(group) => field('organizationAddress', {
-              ...group, required: false, autoComplete: 'street-address', maxLength: ORGANIZATION_DETAIL_MAX.address,
-              placeholder: content.fields.organizationAddressPlaceholder,
-            })}
-            second={(group) => field('organizationMapsUrl', {
-              ...group, ...linkProps, required: false, maxLength: ORGANIZATION_DETAIL_MAX.mapsUrl,
-              placeholder: content.fields.organizationMapsUrlPlaceholder,
-            })}
+          {/* The location, one of two: the National address (five fields; the two numbers accept Arabic-Indic digits
+              too) or a Google Maps link. Only the chosen one's fields show, all required. */}
+          <RadioGroup
+            name="organizationLocation"
+            legend={content.location.legend}
+            options={locationOptions}
+            value={values.organizationLocation}
+            onChange={chooseLocation}
+            requiredMark
+            controls={locationFieldsId}
+            announcement={locationShown}
           />
+          <div id={locationFieldsId} className="space-y-5">
+            {values.organizationLocation === 'national' ? (
+              <>
+                {field('organizationBuildingNumber', { inputMode: 'numeric', hint: content.fields.buildingNumberHint })}
+                {field('organizationStreetName', { autoComplete: 'address-line1', maxLength: ORGANIZATION_DETAIL_MAX.streetName })}
+                {field('organizationDistrict', { autoComplete: 'address-level3', maxLength: ORGANIZATION_DETAIL_MAX.district })}
+                {field('organizationCity', { autoComplete: 'address-level2', maxLength: ORGANIZATION_DETAIL_MAX.city })}
+                {field('organizationPostalCode', { inputMode: 'numeric', autoComplete: 'postal-code', hint: content.fields.postalCodeHint })}
+              </>
+            ) : (
+              field('organizationMapsUrl', {
+                ...linkProps, maxLength: ORGANIZATION_DETAIL_MAX.mapsUrl, placeholder: content.fields.organizationMapsUrlPlaceholder,
+              })
+            )}
+          </div>
           {field('organizationWebsite', {
             ...linkProps, required: false, autoComplete: 'url', maxLength: ORGANIZATION_DETAIL_MAX.website,
             placeholder: content.fields.organizationWebsitePlaceholder,

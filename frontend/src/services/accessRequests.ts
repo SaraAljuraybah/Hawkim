@@ -4,7 +4,8 @@
  */
 
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
-import { normalizePhone, type RequestValues } from '../lib/accessRequest'
+import { NATIONAL_ADDRESS_REQUEST_FIELDS, normalizePhone, type RequestValues } from '../lib/accessRequest'
+import { nationalAddressValue } from '../lib/organizationDetails'
 import { supabase } from './supabase'
 
 export type AccessRequestStatus = 'pending' | 'accepted' | 'rejected'
@@ -20,7 +21,14 @@ export interface AccessRequestView {
   message: string
   /** The organization's details: null (or missing) on requests sent before the form asked for them. */
   organizationEmail?: string | null
+  /** The address as one text: only on requests sent before the National address (20261230120000). */
   organizationAddress?: string | null
+  /** The National address: null (or missing) on requests sent before it. */
+  organizationBuildingNumber?: string | null
+  organizationStreetName?: string | null
+  organizationDistrict?: string | null
+  organizationCity?: string | null
+  organizationPostalCode?: string | null
   organizationMapsUrl?: string | null
   organizationWebsite?: string | null
   organizationDescription?: string | null
@@ -51,8 +59,12 @@ async function call<T>(body: Record<string, unknown>): Promise<Result<T>> {
  */
 export type SubmitFailure = 'invalid' | 'organization-taken' | 'email-taken' | 'email-registered' | 'organization-email-same' | 'not-connected' | 'failed'
 
-/** Sends the Request Hawkim form. `website` is a hidden field that only bots fill in. */
+/**
+ * Sends the Request Hawkim form. `website` is a hidden field that only bots fill in. Only the chosen location is
+ * sent (20261230120000): the five National address fields or the Google Maps link; the other one goes as ''.
+ */
 export async function submitAccessRequest(values: RequestValues, website = ''): Promise<{ ok: true } | { ok: false; reason: SubmitFailure }> {
+  const national = values.organizationLocation === 'national'
   const result = await call<{ ok: true }>({
     action: 'submit',
     organization: values.organization.trim(),
@@ -63,8 +75,10 @@ export async function submitAccessRequest(values: RequestValues, website = ''): 
     message: values.message.trim(),
     // The organization's details; the real Website is `organizationWebsite` (`website` is the field for bots).
     organizationEmail: values.organizationEmail.trim(),
-    organizationAddress: values.organizationAddress.trim(),
-    organizationMapsUrl: values.organizationMapsUrl.trim(),
+    organizationLocation: values.organizationLocation,
+    // The National address: trimmed, the building number and postal code with Arabic-Indic digits as 0 to 9.
+    ...Object.fromEntries(NATIONAL_ADDRESS_REQUEST_FIELDS.map(([field, saved]) => [field, national ? nationalAddressValue(saved, values[field]) : ''])),
+    organizationMapsUrl: national ? '' : values.organizationMapsUrl.trim(),
     organizationWebsite: values.organizationWebsite.trim(),
     organizationDescription: values.organizationDescription.trim(),
     website,

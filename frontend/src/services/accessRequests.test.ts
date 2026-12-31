@@ -9,8 +9,10 @@ vi.mock('./supabase', () => ({ supabase: () => ({ functions: { invoke } }) }))
 const values = {
   organization: '  Riyadh Pharma ', contactName: 'Lama', email: 'lama@riyadhpharma.example',
   phone: '+966512345678', approxUsers: '25', message: '',
-  organizationEmail: ' info@riyadhpharma.example ', organizationAddress: ' King Fahd Road ', organizationMapsUrl: '',
+  organizationEmail: ' info@riyadhpharma.example ', organizationBuildingNumber: ' 1234 ', organizationStreetName: ' King Fahd Road ',
+  organizationDistrict: ' Al Olaya ', organizationCity: ' Riyadh ', organizationPostalCode: ' 12345 ', organizationMapsUrl: '',
   organizationWebsite: ' https://riyadhpharma.example ', organizationDescription: ' Makes medicines. ',
+  organizationLocation: 'national' as const,
 }
 /** The access-requests Edge Function refusing with this status and error code. */
 const refused = (status: number, error: string) =>
@@ -29,8 +31,34 @@ describe('sending Request Hawkim', () => {
     invoke.mockResolvedValue({ data: { ok: true }, error: null })
     await submitAccessRequest(values, '')
     expect(invoke.mock.calls[0][1].body).toMatchObject({
-      organizationEmail: 'info@riyadhpharma.example', organizationAddress: 'King Fahd Road', organizationMapsUrl: '',
+      organizationEmail: 'info@riyadhpharma.example', organizationBuildingNumber: '1234', organizationStreetName: 'King Fahd Road',
+      organizationDistrict: 'Al Olaya', organizationCity: 'Riyadh', organizationPostalCode: '12345', organizationMapsUrl: '',
       organizationWebsite: 'https://riyadhpharma.example', organizationDescription: 'Makes medicines.', website: '',
+      organizationLocation: 'national',
+    })
+    expect(invoke.mock.calls[0][1].body).not.toHaveProperty('organizationAddress')
+  })
+
+  it('sends only the chosen location: a Google Maps link typed while the National address is chosen goes as ""', async () => {
+    invoke.mockResolvedValue({ data: { ok: true }, error: null })
+    await submitAccessRequest({ ...values, organizationMapsUrl: 'https://maps.app.goo.gl/abc' })
+    expect(invoke.mock.calls[0][1].body).toMatchObject({ organizationLocation: 'national', organizationBuildingNumber: '1234', organizationMapsUrl: '' })
+  })
+
+  it('sends only the chosen location: with the Google Maps link chosen, the National address goes as ""', async () => {
+    invoke.mockResolvedValue({ data: { ok: true }, error: null })
+    await submitAccessRequest({ ...values, organizationLocation: 'maps', organizationMapsUrl: ' https://maps.app.goo.gl/abc ' })
+    expect(invoke.mock.calls[0][1].body).toMatchObject({
+      organizationLocation: 'maps', organizationMapsUrl: 'https://maps.app.goo.gl/abc', organizationBuildingNumber: '',
+      organizationStreetName: '', organizationDistrict: '', organizationCity: '', organizationPostalCode: '',
+    })
+  })
+
+  it('sends the building number and postal code with Arabic-Indic digits as 0 to 9, and Arabic text as typed', async () => {
+    invoke.mockResolvedValue({ data: { ok: true }, error: null })
+    await submitAccessRequest({ ...values, organizationBuildingNumber: '١٢٣٤', organizationPostalCode: ' ١٢٣٤٥ ', organizationCity: ' الرياض ' })
+    expect(invoke.mock.calls[0][1].body).toMatchObject({
+      organizationBuildingNumber: '1234', organizationPostalCode: '12345', organizationCity: 'الرياض',
     })
   })
 

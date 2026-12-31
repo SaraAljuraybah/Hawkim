@@ -2157,9 +2157,16 @@ export interface RequestHawkimContent {
     phoneHint: string
     organizationEmail: string
     organizationEmailPlaceholder: string
-    /** The two boxes of the Address group (its title, hint and "or" are in `addressGroup`). */
-    organizationAddress: string
-    organizationAddressPlaceholder: string
+    /** The five fields shown when the National address is chosen (the choice's text is in `location`). */
+    organizationBuildingNumber: string
+    organizationStreetName: string
+    organizationDistrict: string
+    organizationCity: string
+    organizationPostalCode: string
+    /** Under Building number and Postal code: how many digits. */
+    buildingNumberHint: string
+    postalCodeHint: string
+    /** The one field shown when the Google Maps link is chosen. */
     organizationMapsUrl: string
     organizationMapsUrlPlaceholder: string
     /** Under the Google Maps link and the Website. */
@@ -2180,8 +2187,8 @@ export interface RequestHawkimContent {
   }
   /** The form's two bordered groups' titles. */
   groups: { organization: string; contact: string }
-  /** The sub-group holding the address and the Google Maps link: one of the two is enough. */
-  addressGroup: { title: string; hint: string; or: string }
+  /** The location choice: the National address or a Google Maps link (one only; the chosen one is required). */
+  location: OrganizationLocationContent
   submit: string
   backLink: LinkContent
   errors: {
@@ -2197,8 +2204,10 @@ export interface RequestHawkimContent {
     mapsUrl: string
     /** A Google Maps link or website that only lacks https:// (none, or http://). */
     httpsRequired: string
-    /** Both the address and the Google Maps link are empty (after Send Request). */
-    addressGroup: string
+    /** A building number that isn't 4 digits (Arabic-Indic digits count). */
+    buildingNumber: string
+    /** A postal code that isn't 5 digits (Arabic-Indic digits count). */
+    postalCode: string
     tooLong: string
     /** On the Organization field after Send Request: an earlier request (whatever its status) has this name. */
     organizationTaken: string
@@ -2222,10 +2231,15 @@ export interface ReviewRequestContent {
   loading: string
   title: string
   text: string
-  /** `jobTitle` (Position): only for requests sent before it was removed from the form. `email`: the contact person's. */
+  /**
+   * `jobTitle` (Position): only for requests sent before it was removed from the form. `email`: the contact person's.
+   * `organizationAddress` (Previous address): only for requests sent before the National address, which have one.
+   */
   labels: {
     organization: string; contactName: string; jobTitle: string; email: string; phone: string
     organizationEmail: string; organizationAddress: string; organizationMapsUrl: string; organizationWebsite: string; organizationDescription: string
+    organizationBuildingNumber: string; organizationStreetName: string; organizationDistrict: string; organizationCity: string
+    organizationPostalCode: string
     approxUsers: string; message: string; received: string
   }
   /** An organization detail the request doesn't have (sent before the form asked, or an optional one left empty). */
@@ -2497,8 +2511,23 @@ export interface OrganizationContent {
   }
 }
 
+/** The five values of the National address (20261230120000), in the order shown. */
+export type NationalAddressField = 'buildingNumber' | 'streetName' | 'district' | 'city' | 'postalCode'
+
+/** How an organization gives its location (20261230120000): its National address or a Google Maps link. */
+export type OrganizationLocation = 'national' | 'maps'
+
+/** The radio buttons choosing the location (Request Hawkim, Edit Organization). */
+export interface OrganizationLocationContent {
+  legend: string
+  /** Each radio button's label. */
+  options: Record<OrganizationLocation, string>
+  /** Read out by screen readers after the choice changes: which fields are shown now. */
+  shown: Record<OrganizationLocation, string>
+}
+
 /** A field of the Organization Profile, in the order shown. */
-export type OrganizationProfileField = 'name' | 'email' | 'description' | 'address' | 'mapsUrl' | 'website'
+export type OrganizationProfileField = 'name' | 'email' | 'description' | NationalAddressField | 'mapsUrl' | 'website'
 
 /**
  * Organization Profile in the admin portal (pages/admin/OrganizationProfilePage.tsx): every active Admin sees the
@@ -2510,12 +2539,15 @@ export interface OrganizationProfileContent {
   subtitle: string
   /** The card's heading. */
   detailsTitle: string
-  /** The shared box holding the address and the Google Maps link side by side. */
-  addressTitle: string
-  /** Under the Address title in the form: one of the two is enough. */
-  addressHint: string
-  /** Between the address and the Google Maps link in the form. */
-  or: string
+  /** The box holding the National address's five values. */
+  nationalAddressTitle: string
+  /** The location choice in the form: the National Address or a Google Maps link. */
+  location: OrganizationLocationContent
+  /**
+   * The single-text address saved before the National address: shown read-only until the National address is
+   * saved. `note` is shown with it in the form, when the National Address is chosen.
+   */
+  previousAddress: { label: string; note: string }
   /** `formLabel`: the label in the form when it differs, e.g. "(Optional)". */
   fields: Record<OrganizationProfileField, { label: string; formLabel?: string; placeholder?: string; hint?: string }>
   /** A value not saved yet. */
@@ -2535,8 +2567,10 @@ export interface OrganizationProfileContent {
   /** Above the reasons when saving is refused; what was typed stays. */
   notSaved: string
   errors: {
-    /** `addressGroup`: both the address and the Google Maps link are empty. */
-    required: { name: string; email: string; description: string; addressGroup: string }
+    required: Record<'name' | 'email' | 'description' | NationalAddressField | 'mapsUrl', string>
+    /** A building number that isn't 4 digits / a postal code that isn't 5 digits (Arabic-Indic digits count). */
+    buildingNumberInvalid: string
+    postalCodeInvalid: string
     emailInvalid: string
     urlInvalid: string
     /** A Google Maps link that isn't one (lib/organizationDetails.ts GOOGLE_MAPS_PATTERN). */

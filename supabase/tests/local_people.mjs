@@ -135,7 +135,10 @@ export function localPeople({ url, anonKey, service, options, run, prefix, conta
     const requestId = await ok(service.rpc('submit_access_request', {
       p_organization: `E2E ${key} ${run}`, p_contact_name: `E2E ${key} Super`, p_job_title: null, p_email: email,
       p_phone: '+966500000000', p_approx_users: 10, p_message: null, p_token_hash: tokenHash,
-      p_organization_email: 'info@organization.test', p_organization_address: 'King Fahd Road, Riyadh',
+      // 20261230120000: the location, one of two (here the National address; the Google Maps link left empty).
+      p_organization_email: 'info@organization.test', p_organization_location: 'national',
+      p_organization_building_number: '1234', p_organization_street_name: 'King Fahd Road', p_organization_district: 'Al Olaya',
+      p_organization_city: 'Riyadh', p_organization_postal_code: '12345',
       p_organization_maps_url: null, p_organization_website: null, p_organization_description: 'A test organization.',
     }), 'submit_access_request')
     const { user } = await ok(service.auth.admin.createUser({ email, password, email_confirm: true }), `create ${key}'s Super Admin`)

@@ -239,7 +239,7 @@ begin
 
   -- ---------- develop's Request Hawkim still creates an Admin (without a department or position) ----------
   perform pg_temp.act_as(null, 'service_role');
-  perform public.submit_access_request('OM Org', 'Request Person', 'Quality Lead', 'request@test.invalid', '+966500000000', 10, null, repeat('a', 64), 'info@organization.test', 'King Fahd Road, Riyadh', null, null, 'A test organization.');
+  perform public.submit_access_request('OM Org', 'Request Person', 'Quality Lead', 'request@test.invalid', '+966500000000', 10, null, repeat('a', 64), 'info@organization.test', 'national', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', null, null, 'A test organization.');
   perform pg_temp.as_owner();
   insert into auth.users(id) values ('94000000-0000-4000-8000-000000000099');
   -- (Undone at the end of the block: the fixtures below are MedCare's only organization's.)

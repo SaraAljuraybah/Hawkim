@@ -8,7 +8,7 @@ set local plpgsql.check_asserts = on;
 
 create function pg_temp.submit(p_organization text, p_email text, p_hash text) returns uuid language sql as $$
   select public.submit_access_request(p_organization, 'Request Person', null, p_email, '+966500000000', 10, null, p_hash,
-    'info@organization.test', 'King Fahd Road, Riyadh', null, null, 'A test organization.');
+    'info@organization.test', 'national', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', null, null, 'A test organization.');
 $$;
 grant execute on function pg_temp.submit(text, text, text) to public;
 

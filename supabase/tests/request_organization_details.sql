@@ -39,13 +39,15 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
 end;
 $$;
--- submit_access_request with the organization's details replaced (null keeps the valid default).
-create function pg_temp.submit_sql(p_organization text, p_email text, p_org_email text, p_address text, p_maps_url text,
-  p_website text, p_description text) returns text
+-- submit_access_request with the organization's details replaced, a location choice ('national' unless given) and
+-- a valid National address (since 20261230120000_national_address.sql, whose own rules are tested in
+-- national_address.sql).
+create function pg_temp.submit_sql(p_organization text, p_email text, p_org_email text, p_maps_url text,
+  p_website text, p_description text, p_location text default 'national') returns text
 language sql as $$
-  select format('select public.submit_access_request(%L, %L, null, %L, %L, 10, null, %L, %L, %L, %L, %L, %L)',
+  select format('select public.submit_access_request(%L, %L, null, %L, %L, 10, null, %L, %L, %L, %L, %L, %L, %L, %L, %L, %L, %L)',
     p_organization, 'Request Person', p_email, '+966500000000', repeat('a', 64),
-    p_org_email, p_address, p_maps_url, p_website, p_description)
+    p_org_email, p_location, '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', p_maps_url, p_website, p_description)
 $$;
 -- A pending request stored directly (as the owner), with any organization name and details.
 create function pg_temp.add_request(p_id uuid, p_organization text, p_email text, p_org_email text, p_address text,
@@ -80,44 +82,41 @@ declare
   medcare uuid;
 begin
   -- ---------- Grants and definitions ----------
-  assert has_function_privilege('service_role', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute');
-  assert not has_function_privilege('anon', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute');
-  assert not has_function_privilege('authenticated', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute');
+  assert has_function_privilege('service_role', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute');
+  assert not has_function_privilege('anon', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute');
+  assert not has_function_privilege('authenticated', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute');
   assert to_regprocedure('public.submit_access_request(text, text, text, text, text, integer, text, text)') is null, 'the 8-parameter version is gone';
   assert has_function_privilege('service_role', 'public.get_access_request(uuid, text)', 'execute');
   assert not has_function_privilege('anon', 'public.get_access_request(uuid, text)', 'execute');
   assert not has_function_privilege('authenticated', 'public.accept_access_request(uuid, text, uuid, text)', 'execute');
   assert (select p.prosecdef and p.proconfig = array['search_path=""'] and p.proowner = 'postgres'::regrole
-          from pg_proc p where p.oid = 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)'::regprocedure);
+          from pg_proc p where p.oid = 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)'::regprocedure);
 
   -- ---------- submit_access_request: the Organization Profile's rules ----------
   perform pg_temp.act_as(null, 'service_role');
   v_id := public.submit_access_request(' RD Full Pharma ', 'Request Person', null, 'rd-full@test.invalid', '+966500000000', 10, null, repeat('a', 64),
-    ' info@rd.test ', ' King Fahd Road, Riyadh ', ' https://maps.google.com/?q=riyadh ', ' https://rd.test ', ' Makes medicines. ');
+    ' info@rd.test ', 'maps', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345',
+    ' https://maps.google.com/?q=riyadh ', ' https://rd.test ', ' Makes medicines. ');
   select * into v_row from public.get_access_request(v_id, repeat('a', 64));
-  assert v_row.organization_email = 'info@rd.test' and v_row.organization_address = 'King Fahd Road, Riyadh'
+  assert v_row.organization_email = 'info@rd.test' and v_row.organization_address is null
     and v_row.organization_maps_url = 'https://maps.google.com/?q=riyadh' and v_row.organization_website = 'https://rd.test'
     and v_row.organization_description = 'Makes medicines.', 'stored trimmed and returned by get_access_request';
 
-  -- Only an address, no website: the others are null. Only a Google Maps link is enough too.
+  -- The National address chosen, and no website (optional): no Google Maps link and no website, null.
   v_id := public.submit_access_request('RD Address Pharma', 'Request Person', null, 'rd-address@test.invalid', '+966500000000', 10, null, repeat('a', 64),
-    'info@rd.test', 'King Fahd Road, Riyadh', '  ', '', 'Makes medicines.');
+    'info@rd.test', 'national', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', '  ', '', 'Makes medicines.');
   assert (select organization_maps_url is null and organization_website is null from public.access_requests where id = v_id), 'blank: null';
-  perform public.submit_access_request('RD Maps Pharma', 'Request Person', null, 'rd-maps@test.invalid', '+966500000000', 10, null, repeat('a', 64),
-    'info@rd.test', null, 'https://maps.google.com/?q=riyadh', null, 'Makes medicines.');
 
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E1', 'rd-e1@test.invalid', '  ', 'Riyadh', null, null, 'D'), 'P0001', 'organization-email');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E2', 'rd-e2@test.invalid', 'not-an-email', 'Riyadh', null, null, 'D'), 'P0001', 'organization-email');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E3', 'rd-e3@test.invalid', repeat('e', 250) || '@x.io', 'Riyadh', null, null, 'D'), 'P0001', 'organization-email');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E4', 'rd-e4@test.invalid', 'info@rd.test', 'Riyadh', null, null, null), 'P0001', 'organization-description');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E5', 'rd-e5@test.invalid', 'info@rd.test', 'Riyadh', null, null, repeat('d', 1001)), 'P0001', 'organization-description');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E6', 'rd-e6@test.invalid', 'info@rd.test', ' ', '', null, 'D'), 'P0001', 'organization-address-or-maps-url');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E7', 'rd-e7@test.invalid', 'info@rd.test', repeat('a', 301), null, null, 'D'), 'P0001', 'organization-address');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E8', 'rd-e8@test.invalid', 'info@rd.test', 'Line one' || chr(10) || 'two', null, null, 'D'), 'P0001', 'organization-address');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E9', 'rd-e9@test.invalid', 'info@rd.test', null, 'http://maps.google.com', null, 'D'), 'P0001', 'organization-maps-url');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E10', 'rd-e10@test.invalid', 'info@rd.test', null, 'https://' || repeat('m', 2040) || '.com', null, 'D'), 'P0001', 'organization-maps-url');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E11', 'rd-e11@test.invalid', 'info@rd.test', 'Riyadh', null, 'http://rd.test', 'D'), 'P0001', 'organization-website');
-  perform pg_temp.expect_error(pg_temp.submit_sql('RD E12', 'rd-e12@test.invalid', 'info@rd.test', 'Riyadh', null, 'https://rd test', 'D'), 'P0001', 'organization-website');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E1', 'rd-e1@test.invalid', '  ', null, null, 'D'), 'P0001', 'organization-email');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E2', 'rd-e2@test.invalid', 'not-an-email', null, null, 'D'), 'P0001', 'organization-email');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E3', 'rd-e3@test.invalid', repeat('e', 250) || '@x.io', null, null, 'D'), 'P0001', 'organization-email');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E4', 'rd-e4@test.invalid', 'info@rd.test', null, null, null), 'P0001', 'organization-description');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E5', 'rd-e5@test.invalid', 'info@rd.test', null, null, repeat('d', 1001)), 'P0001', 'organization-description');
+  -- RD E6-E8 (the old address rules) are gone: the National address is tested in national_address.sql.
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E9', 'rd-e9@test.invalid', 'info@rd.test', 'http://maps.google.com', null, 'D', 'maps'), 'P0001', 'organization-maps-url');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E10', 'rd-e10@test.invalid', 'info@rd.test', 'https://' || repeat('m', 2040) || '.com', null, 'D', 'maps'), 'P0001', 'organization-maps-url');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E11', 'rd-e11@test.invalid', 'info@rd.test', null, 'http://rd.test', 'D'), 'P0001', 'organization-website');
+  perform pg_temp.expect_error(pg_temp.submit_sql('RD E12', 'rd-e12@test.invalid', 'info@rd.test', null, 'https://rd test', 'D'), 'P0001', 'organization-website');
   perform pg_temp.as_owner();
   assert not exists (select 1 from public.access_requests where organization like 'RD E%'), 'refused requests are not stored';
   -- The columns refuse http:// too (a write that skips the function).

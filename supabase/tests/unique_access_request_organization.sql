@@ -20,7 +20,7 @@ end;
 $$;
 -- A request through the function, as the access-requests Edge Function sends it (token hash 'a'…).
 create function pg_temp.submit(p_organization text, p_email text) returns uuid language sql as $$
-  select public.submit_access_request(p_organization, 'Request Person', 'Quality Lead', p_email, '+966500000000', 10, null, repeat('a', 64), 'info@organization.test', 'King Fahd Road, Riyadh', null, null, 'A test organization.');
+  select public.submit_access_request(p_organization, 'Request Person', 'Quality Lead', p_email, '+966500000000', 10, null, repeat('a', 64), 'info@organization.test', 'national', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', null, null, 'A test organization.');
 $$;
 create function pg_temp.taken(p_organization text, p_email text) returns void language plpgsql as $$
 begin
@@ -84,13 +84,13 @@ begin
   perform pg_temp.submit('UO Limit A', 'limit@test.invalid');
   perform pg_temp.expect_error($q$select pg_temp.submit('UO Limit B', 'limit@test.invalid')$q$, 'P0001', 'email_taken');
 
-  -- Definitions: owner, grants, SECURITY DEFINER and search_path (13 parameters since
-  -- 20261115120000_request_organization_details.sql).
+  -- Definitions: owner, grants, SECURITY DEFINER and search_path (17 parameters since
+  -- 20261230120000_national_address.sql; 13 from 20261115120000_request_organization_details.sql).
   assert (select p.prosecdef and p.proconfig = array['search_path=""'] and p.proowner = 'postgres'::regrole
-          from pg_proc p where p.oid = 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)'::regprocedure), 'definition';
-  assert has_function_privilege('service_role', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute'), 'service_role';
-  assert not has_function_privilege('authenticated', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute'), 'authenticated';
-  assert not has_function_privilege('anon', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text)', 'execute'), 'anon';
+          from pg_proc p where p.oid = 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)'::regprocedure), 'definition';
+  assert has_function_privilege('service_role', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute'), 'service_role';
+  assert not has_function_privilege('authenticated', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute'), 'authenticated';
+  assert not has_function_privilege('anon', 'public.submit_access_request(text, text, text, text, text, integer, text, text, text, text, text, text, text, text, text, text, text, text)', 'execute'), 'anon';
   -- The index: unique and partial, from this migration's time on.
   assert (select i.indisunique and pg_get_expr(i.indpred, i.indrelid) like '%created_at >= ''2026-11-10 15:00:00+00''%'
           from pg_index i where i.indexrelid = 'public.access_requests_organization_unique'::regclass), 'index';

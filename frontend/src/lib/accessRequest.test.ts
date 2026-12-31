@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { failureField, leavesAddressGroup, normalizePhone, recheckedOnChange, REQUEST_ERROR_ORDER, requestProblems, reviewDetails, type RequestValues } from './accessRequest'
+import { failureField, normalizePhone, recheckedOnChange, REQUEST_ERROR_ORDER, requestProblems, reviewDetails, type RequestValues } from './accessRequest'
 import type { AccessRequestView } from '../services/accessRequests'
 import { requestHawkimEn } from '../content/accessRequest.en'
 
 const details = {
-  organizationEmail: 'info@riyadhpharma.example', organizationAddress: 'King Fahd Road, Riyadh', organizationMapsUrl: '',
-  organizationWebsite: '', organizationDescription: 'Makes medicines.',
+  organizationEmail: 'info@riyadhpharma.example', organizationBuildingNumber: '1234', organizationStreetName: 'King Fahd Road',
+  organizationDistrict: 'Al Olaya', organizationCity: 'Riyadh', organizationPostalCode: '12345', organizationMapsUrl: '',
+  organizationWebsite: '', organizationDescription: 'Makes medicines.', organizationLocation: 'national' as const,
 }
 const valid: RequestValues = {
   organization: 'Riyadh Pharma Co.', contactName: 'Lama Alotaibi', email: 'lama@riyadhpharma.example',
@@ -48,61 +49,89 @@ describe('Request Hawkim checks as you go (on leaving a field, then as you type;
   })
 
   it('finds "required" for an empty required field, so leaving it empty shows it (as Change Password)', () => {
-    for (const field of ['organization', 'contactName', 'email', 'phone', 'organizationEmail', 'organizationDescription', 'approxUsers'] as const) {
+    for (const field of [
+      'organization', 'contactName', 'email', 'phone', 'organizationEmail', 'organizationBuildingNumber', 'organizationStreetName',
+      'organizationDistrict', 'organizationCity', 'organizationPostalCode', 'organizationDescription', 'approxUsers',
+    ] as const) {
       expect(requestProblems({ ...filled, [field]: '' })[field], field).toBe('required')
     }
-    // The optional fields have no "required".
-    for (const field of ['organizationAddress', 'organizationMapsUrl', 'organizationWebsite', 'message'] as const) {
-      expect(requestProblems({ ...filled, organizationAddress: 'Riyadh', [field]: '' })[field], field).toBeUndefined()
+    // The optional fields have no "required"; nor has the location not chosen.
+    for (const field of ['organizationMapsUrl', 'organizationWebsite', 'message'] as const) {
+      expect(requestProblems({ ...filled, [field]: '' })[field], field).toBeUndefined()
+    }
+    expect(requestProblems({ ...filled, organizationLocation: 'maps', organizationMapsUrl: '' }).organizationMapsUrl).toBe('required')
+    for (const field of ['organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity', 'organizationPostalCode'] as const) {
+      expect(requestProblems({ ...filled, organizationLocation: 'maps', organizationMapsUrl: 'https://maps.google.com', [field]: '' })[field], field).toBeUndefined()
     }
   })
 
   it('finds a wrong organization email, link or a value that is too long', () => {
     expect(requestProblems({ ...filled, organizationEmail: 'info@' }).organizationEmail).toBe('email')
-    expect(requestProblems({ ...filled, organizationMapsUrl: 'https://www.youtube.com' }).organizationMapsUrl).toBe('mapsUrl')
+    expect(requestProblems({ ...filled, organizationLocation: 'maps', organizationMapsUrl: 'https://www.youtube.com' }).organizationMapsUrl).toBe('mapsUrl')
     expect(requestProblems({ ...filled, organizationWebsite: 'https://org' }).organizationWebsite).toBe('url')
-    expect(requestProblems({ ...filled, organizationAddress: 'a'.repeat(301) }).organizationAddress).toBe('tooLong')
+    expect(requestProblems({ ...filled, organizationStreetName: 'a'.repeat(101) }).organizationStreetName).toBe('tooLong')
     expect(requestProblems({ ...filled, organizationDescription: 'd'.repeat(1001) }).organizationDescription).toBe('tooLong')
   })
 
-  it('re-checks what depends on the changed field: the organization email with the contact email, the Address group with its boxes', () => {
+  it('re-checks what depends on the changed field: the organization email with the contact email; each other field alone', () => {
     expect(recheckedOnChange('email')).toEqual(['email', 'organizationEmail'])
-    expect(recheckedOnChange('organizationAddress')).toEqual(['organizationAddress', 'addressGroup'])
-    expect(recheckedOnChange('organizationMapsUrl')).toEqual(['organizationMapsUrl', 'addressGroup'])
-    for (const field of ['organization', 'organizationEmail', 'organizationWebsite', 'organizationDescription', 'approxUsers', 'contactName', 'phone', 'message'] as const) {
+    for (const field of [
+      'organization', 'organizationEmail', 'organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity',
+      'organizationPostalCode', 'organizationMapsUrl', 'organizationWebsite', 'organizationDescription', 'approxUsers', 'contactName', 'phone', 'message',
+    ] as const) {
       expect(recheckedOnChange(field), field).toEqual([field])
     }
-  })
-
-  it('checks the Address group when focus leaves it, not when it moves between the address and the Google Maps link', () => {
-    expect(leavesAddressGroup('organizationAddress', 'organizationMapsUrl')).toBe(false)
-    expect(leavesAddressGroup('organizationMapsUrl', 'organizationAddress')).toBe(false)
-    expect(leavesAddressGroup('organizationAddress', 'organizationWebsite')).toBe(true)
-    expect(leavesAddressGroup('organizationMapsUrl', 'organizationWebsite')).toBe(true)
-    expect(leavesAddressGroup('organizationMapsUrl', undefined)).toBe(true)
-    expect(leavesAddressGroup('organizationEmail', 'organizationAddress')).toBe(false)
   })
 })
 
 describe('Request Hawkim: the organization’s details, with the Organization Profile’s rules', () => {
-  it('needs an address or a Google Maps link (one is enough), as one problem for the group', () => {
-    expect(requestProblems({ ...valid, organizationAddress: ' ', organizationMapsUrl: '' })).toEqual({ addressGroup: 'required' })
-    expect(requestProblems({ ...valid, organizationAddress: '', organizationMapsUrl: 'https://maps.google.com/?q=riyadh' })).toEqual({})
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://maps.google.com/?q=riyadh' })).toEqual({})
+  it('with the National address chosen, needs all five of its fields; a Google Maps link stands in for none of them', () => {
+    expect(requestProblems({ ...valid, organizationStreetName: ' ', organizationMapsUrl: 'https://maps.google.com/?q=riyadh' }))
+      .toEqual({ organizationStreetName: 'required' })
+    expect(requestProblems({ ...valid, organizationMapsUrl: '' })).toEqual({})
+    // The Google Maps link isn't checked while the National address is chosen (it isn't sent).
+    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://www.youtube.com' })).toEqual({})
+  })
+
+  it('with the Google Maps link chosen, needs the link and checks none of the National address fields', () => {
+    const maps = { ...valid, organizationLocation: 'maps' as const }
+    expect(requestProblems({ ...maps, organizationMapsUrl: '' })).toEqual({ organizationMapsUrl: 'required' })
+    expect(requestProblems({ ...maps, organizationMapsUrl: '  ' })).toEqual({ organizationMapsUrl: 'required' })
+    expect(requestProblems({ ...maps, organizationMapsUrl: 'https://maps.google.com/?q=riyadh' })).toEqual({})
+    expect(requestProblems({
+      ...maps, organizationMapsUrl: 'https://maps.google.com/?q=riyadh', organizationBuildingNumber: '12', organizationStreetName: '',
+      organizationDistrict: '', organizationCity: '', organizationPostalCode: 'abc',
+    })).toEqual({})
+  })
+
+  it('takes a building number of exactly 4 digits and a postal code of exactly 5, Arabic-Indic digits included', () => {
+    expect(requestProblems({ ...valid, organizationBuildingNumber: '١٢٣٤', organizationPostalCode: ' ١٢٣٤٥ ' })).toEqual({})
+    for (const number of ['123', '12345', '12a4', '١٢٣'])
+      expect(requestProblems({ ...valid, organizationBuildingNumber: number }), number).toEqual({ organizationBuildingNumber: 'buildingNumber' })
+    for (const code of ['1234', '123456', 'abcde', '١٢٣٤'])
+      expect(requestProblems({ ...valid, organizationPostalCode: code }), code).toEqual({ organizationPostalCode: 'postalCode' })
+    expect(requestHawkimEn.errors.buildingNumber).toBe('Enter the 4-digit building number.')
+    expect(requestHawkimEn.errors.postalCode).toBe('Enter the 5-digit postal code.')
+  })
+
+  it('takes street name, district and city in Arabic or English, up to 100 characters', () => {
+    expect(requestProblems({ ...valid, organizationStreetName: 'طريق الملك فهد', organizationDistrict: 'العليا', organizationCity: 'الرياض' })).toEqual({})
+    expect(requestProblems({ ...valid, organizationCity: 'c'.repeat(100) })).toEqual({})
+    expect(requestProblems({ ...valid, organizationDistrict: 'd'.repeat(101) })).toEqual({ organizationDistrict: 'tooLong' })
   })
 
   it('leaves the website optional, and takes https:// links only', () => {
     expect(requestProblems({ ...valid, organizationWebsite: '' })).toEqual({})
     expect(requestProblems({ ...valid, organizationWebsite: 'https://riyadhpharma.example' })).toEqual({})
     expect(requestProblems({ ...valid, organizationWebsite: 'http://riyadhpharma.example' })).toEqual({ organizationWebsite: 'httpsRequired' })
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'http://maps.google.com' })).toEqual({ organizationMapsUrl: 'httpsRequired' })
+    expect(requestProblems({ ...valid, organizationLocation: 'maps', organizationMapsUrl: 'http://maps.google.com' })).toEqual({ organizationMapsUrl: 'httpsRequired' })
   })
 
   it('says "The link must start with https://" for a Google Maps link or website that only lacks https:// (none added)', () => {
     expect(requestHawkimEn.errors.httpsRequired).toBe('The link must start with https://')
     for (const link of ['maps.app.goo.gl/abc', 'google.com/maps/place/Riyadh', 'www.google.com.sa/maps', 'maps.google.com', 'goo.gl/maps/xyz',
       'http://maps.app.goo.gl/abc', 'HTTP://google.sa/maps', '  maps.app.goo.gl/abc  ']) {
-      expect(requestProblems({ ...valid, organizationMapsUrl: link }).organizationMapsUrl, link).toBe('httpsRequired')
+      expect(requestProblems({ ...valid, organizationLocation: 'maps', organizationMapsUrl: link }).organizationMapsUrl, link).toBe('httpsRequired')
     }
     for (const link of ['www.example.com', 'riyadhpharma.example', 'http://www.example.com', 'example.com/about']) {
       expect(requestProblems({ ...valid, organizationWebsite: link }).organizationWebsite, link).toBe('httpsRequired')
@@ -111,25 +140,25 @@ describe('Request Hawkim: the organization’s details, with the Organization Pr
 
   it(`keeps "Enter a Google Maps link." for a value that isn't a Google Maps link, and the website's message for one that isn't a link`, () => {
     for (const link of ['youtube.com/watch?v=abc', 'http://www.youtube.com', 'https://www.youtube.com', 'riyadh', 'maps', 'ftp://maps.google.com']) {
-      expect(requestProblems({ ...valid, organizationMapsUrl: link }).organizationMapsUrl, link).toBe('mapsUrl')
+      expect(requestProblems({ ...valid, organizationLocation: 'maps', organizationMapsUrl: link }).organizationMapsUrl, link).toBe('mapsUrl')
     }
     for (const link of ['example', 'http://example', 'https://example', 'www example.com', 'ftp://example.com']) {
       expect(requestProblems({ ...valid, organizationWebsite: link }).organizationWebsite, link).toBe('url')
     }
     // Valid https:// links have no problem (in any case).
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'HTTPS://maps.app.goo.gl/abc', organizationWebsite: 'https://www.example.com' })).toEqual({})
+    expect(requestProblems({ ...valid, organizationLocation: 'maps', organizationMapsUrl: 'HTTPS://maps.app.goo.gl/abc', organizationWebsite: 'https://www.example.com' })).toEqual({})
   })
 
   it('takes only Google Maps links in the Google Maps field, as the Organization Profile (PBI 13)', () => {
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://www.google.com.sa/maps/place/Riyadh' })).toEqual({})
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://maps.app.goo.gl/AbC123' })).toEqual({})
-    expect(requestProblems({ ...valid, organizationMapsUrl: 'https://www.youtube.com/watch?v=abc' })).toEqual({ organizationMapsUrl: 'mapsUrl' })
+    expect(requestProblems({ ...valid, organizationLocation: 'maps', organizationMapsUrl: 'https://www.google.com.sa/maps/place/Riyadh' })).toEqual({})
+    expect(requestProblems({ ...valid, organizationLocation: 'maps', organizationMapsUrl: 'https://maps.app.goo.gl/AbC123' })).toEqual({})
+    expect(requestProblems({ ...valid, organizationLocation: 'maps', organizationMapsUrl: 'https://www.youtube.com/watch?v=abc' })).toEqual({ organizationMapsUrl: 'mapsUrl' })
     expect(requestHawkimEn.errors.mapsUrl).toBe('Enter a Google Maps link.')
   })
 
   it('has the same limits as the Organization Profile', () => {
     expect(requestProblems({ ...valid, organizationEmail: `${'e'.repeat(250)}@x.io` })).toEqual({ organizationEmail: 'tooLong' })
-    expect(requestProblems({ ...valid, organizationAddress: 'a'.repeat(300) })).toEqual({})
+    expect(requestProblems({ ...valid, organizationStreetName: 'a'.repeat(100) })).toEqual({})
     expect(requestProblems({ ...valid, organizationDescription: 'd'.repeat(1000) })).toEqual({})
     expect(requestProblems({ ...valid, organizationWebsite: `https://${'w'.repeat(2036)}.com` })).toEqual({})
     expect(requestProblems({ ...valid, organizationWebsite: `https://${'w'.repeat(2037)}.com` })).toEqual({ organizationWebsite: 'tooLong' })
@@ -145,9 +174,10 @@ describe('Request Hawkim: the organization’s details, with the Organization Pr
     expect(requestProblems({ ...valid, organizationEmail: 'lama', email: 'lama' })).toEqual({ organizationEmail: 'email', email: 'email' })
   })
 
-  it('checks in the form\'s order: the organization (the Address group before its two boxes), then the contact person (focus goes to the first problem)', () => {
+  it('checks in the form\'s order: the organization (the National address, then the Google Maps link), then the contact person (focus goes to the first problem)', () => {
     expect(REQUEST_ERROR_ORDER).toEqual([
-      'organization', 'organizationEmail', 'addressGroup', 'organizationAddress', 'organizationMapsUrl',
+      'organization', 'organizationEmail',
+      'organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity', 'organizationPostalCode', 'organizationMapsUrl',
       'organizationWebsite', 'organizationDescription', 'approxUsers', 'contactName', 'email', 'phone', 'message',
     ])
   })
@@ -184,7 +214,8 @@ describe('a request on the review page', () => {
 
   it('lists no Position for a request without one', () => {
     expect(labels(reviewDetails(request))).toEqual([
-      'Contact person name', 'Contact person email', 'Phone', 'Organization name', 'Organization email', 'Address', 'Google Maps link', 'Website',
+      'Contact person name', 'Contact person email', 'Phone', 'Organization name', 'Organization email',
+      'Building number', 'Street name', 'District', 'City', 'Postal code', 'Google Maps link', 'Website',
       'Description', 'Approximate number of users', 'Message', 'Received',
     ])
     expect(labels(reviewDetails({ ...request, jobTitle: null }))).not.toContain('Position')
@@ -199,12 +230,19 @@ describe('a request on the review page', () => {
 
   it('lists the organization’s details of a new request', () => {
     const details = new Map(reviewDetails({
-      ...request, organizationEmail: 'info@riyadhpharma.example', organizationAddress: 'King Fahd Road, Riyadh',
+      ...request, organizationEmail: 'info@riyadhpharma.example', organizationBuildingNumber: '1234', organizationStreetName: 'King Fahd Road',
+      organizationDistrict: 'Al Olaya', organizationCity: 'Riyadh', organizationPostalCode: '12345',
       organizationMapsUrl: 'https://maps.google.com/?q=riyadh', organizationWebsite: 'https://riyadhpharma.example', organizationDescription: 'Makes medicines.',
     }))
     expect(details.get('Contact person email')).toBe('lama@riyadhpharma.example')
     expect(details.get('Organization email')).toBe('info@riyadhpharma.example')
-    expect(details.get('Address')).toBe('King Fahd Road, Riyadh')
+    expect(details.get('Building number')).toBe('1234')
+    expect(details.get('Street name')).toBe('King Fahd Road')
+    expect(details.get('District')).toBe('Al Olaya')
+    expect(details.get('City')).toBe('Riyadh')
+    expect(details.get('Postal code')).toBe('12345')
+    // A new request has no previous address.
+    expect(details.has('Previous address')).toBe(false)
     expect(details.get('Google Maps link')).toBe('https://maps.google.com/?q=riyadh')
     expect(details.get('Website')).toBe('https://riyadhpharma.example')
     expect(details.get('Description')).toBe('Makes medicines.')
@@ -212,10 +250,29 @@ describe('a request on the review page', () => {
 
   it('shows "Not provided" for details a request doesn’t have (sent before the form asked, or optional and empty)', () => {
     const old = new Map(reviewDetails(request))
-    for (const label of ['Organization email', 'Address', 'Google Maps link', 'Website', 'Description']) expect(old.get(label), label).toBe('Not provided')
-    const partial = new Map(reviewDetails({ ...request, organizationAddress: 'King Fahd Road', organizationMapsUrl: null, organizationWebsite: '' }))
-    expect(partial.get('Address')).toBe('King Fahd Road')
+    for (const label of ['Organization email', 'Building number', 'Street name', 'District', 'City', 'Postal code', 'Google Maps link', 'Website', 'Description']) {
+      expect(old.get(label), label).toBe('Not provided')
+    }
+    const partial = new Map(reviewDetails({ ...request, organizationMapsUrl: null, organizationWebsite: '' }))
     expect(partial.get('Google Maps link')).toBe('Not provided')
     expect(partial.get('Website')).toBe('Not provided')
+  })
+
+  it('lists only the chosen location of a new request: the five National address fields, or the Google Maps link', () => {
+    const national = labels(reviewDetails({ ...request, organizationBuildingNumber: '1234', organizationStreetName: 'King Fahd Road',
+      organizationDistrict: 'Al Olaya', organizationCity: 'Riyadh', organizationPostalCode: '12345', organizationMapsUrl: null }))
+    expect(national).toContain('Postal code')
+    expect(national).not.toContain('Google Maps link')
+    const maps = new Map(reviewDetails({ ...request, organizationMapsUrl: 'https://maps.app.goo.gl/abc', organizationBuildingNumber: null }))
+    expect(maps.get('Google Maps link')).toBe('https://maps.app.goo.gl/abc')
+    for (const label of ['Building number', 'Street name', 'District', 'City', 'Postal code']) expect(maps.has(label), label).toBe(false)
+  })
+
+  it('lists the single-text address of a request sent before the National address as "Previous address", after Postal code', () => {
+    const details = reviewDetails({ ...request, organizationAddress: 'King Fahd Road, Riyadh' })
+    const at = labels(details).indexOf('Previous address')
+    expect(details[at]).toEqual(['Previous address', 'King Fahd Road, Riyadh'])
+    expect(labels(details)[at - 1]).toBe('Postal code')
+    expect(labels(details)[at + 1]).toBe('Google Maps link')
   })
 })

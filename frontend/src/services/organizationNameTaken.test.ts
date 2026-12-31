@@ -16,6 +16,9 @@ const migrations = import.meta.glob('../../../supabase/migrations/*.sql', { quer
 const rollbacks = import.meta.glob('../../../supabase/scripts/rollback_organization_name_taken.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const plain = (text: string) => text.replace(/\r/g, '').replace(/--[^\n]*/g, '')
 const MIGRATION = '20261209130000_organization_name_taken.sql'
+/** The National address (20261230120000) redefines both functions; the name checks below stay as they were. */
+const LATER = ['20261230120000_national_address.sql']
+const fromThisOrLater = (file: string) => [MIGRATION, ...LATER].some((name) => file.endsWith(name))
 const fileText = (suffix: string) => plain(migrations[Object.keys(migrations).find((file) => file.endsWith(suffix))!])
 const startOf = (name: string) => new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+public\\.${name}\\s*\\(`, 'i')
 /** public.<name> in one SQL text, up to the end of its body. */
@@ -52,7 +55,7 @@ describe('the database (20261209130000)', () => {
 
   it('submit_access_request: refuses organization_taken for an organization’s name, right after the check on requests', () => {
     const { file, body } = latestDefinition('submit_access_request')
-    expect(file).toContain(MIGRATION)
+    expect(fromThisOrLater(file), file).toBe(true)
     const requests = body.indexOf('from public.access_requests r\n    where lower(regexp_replace(trim(r.organization)')
     const organizations = body.indexOf('if public.organization_name_taken(p_organization) then')
     expect(requests).toBeGreaterThan(0)
@@ -63,7 +66,7 @@ describe('the database (20261209130000)', () => {
 
   it('accept_access_request: refuses organization_taken under a lock on the name, before creating the organization', () => {
     const { file, body } = latestDefinition('accept_access_request')
-    expect(file).toContain(MIGRATION)
+    expect(fromThisOrLater(file), file).toBe(true)
     const lock = body.indexOf("pg_catalog.hashtext('organization_name:' || public.organization_name_key(v_name))")
     const check = body.indexOf('if public.organization_name_taken(v_name) then')
     expect(lock).toBeGreaterThan(body.indexOf("v_name := pg_catalog.left("))
@@ -106,7 +109,9 @@ describe('the website', () => {
     refused(409, 'organization_taken')
     const values = {
       organization: 'medcare', contactName: 'Lama', email: 'lama@example.com', phone: '+966512345678', approxUsers: '5', message: '',
-      organizationEmail: 'info@example.com', organizationAddress: 'Riyadh', organizationMapsUrl: '', organizationWebsite: '', organizationDescription: 'A pharmacy.',
+      organizationEmail: 'info@example.com', organizationBuildingNumber: '1234', organizationStreetName: 'King Fahd Road',
+      organizationDistrict: 'Al Olaya', organizationCity: 'Riyadh', organizationPostalCode: '12345', organizationMapsUrl: '', organizationWebsite: '', organizationDescription: 'A pharmacy.',
+      organizationLocation: 'national' as const,
     }
     const result = await submitAccessRequest(values)
     expect(result).toEqual({ ok: false, reason: 'organization-taken' })

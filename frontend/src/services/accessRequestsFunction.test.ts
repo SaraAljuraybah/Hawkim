@@ -7,16 +7,21 @@ import indexSource from '../../../supabase/functions/access-requests/index.ts?ra
 
 const valid = {
   organization: ' Riyadh Pharma ', contactName: ' Lama Alotaibi ', email: ' Lama@RiyadhPharma.example ', phone: '0512345678', approxUsers: 20, message: '',
-  organizationEmail: ' info@riyadhpharma.example ', organizationAddress: ' King Fahd Road, Riyadh ', organizationMapsUrl: '',
-  organizationWebsite: '', organizationDescription: ' Makes medicines. ',
+  organizationEmail: ' info@riyadhpharma.example ', organizationBuildingNumber: ' 1234 ', organizationStreetName: ' King Fahd Road ',
+  organizationDistrict: ' Al Olaya ', organizationCity: ' Riyadh ', organizationPostalCode: ' 12345 ', organizationMapsUrl: '',
+  organizationWebsite: '', organizationDescription: ' Makes medicines. ', organizationLocation: 'national',
 }
+/** The same request with the Google Maps link chosen as its location. */
+const withMaps = { ...valid, organizationLocation: 'maps', organizationMapsUrl: ' https://maps.app.goo.gl/AbC123 ' }
 
 describe('the access-requests Edge Function: Request Hawkim without Position', () => {
   it('accepts a request with no position, stored as empty', () => {
     expect(validateForm(valid)).toEqual({ form: {
       organization: 'Riyadh Pharma', contactName: 'Lama Alotaibi', jobTitle: '', email: 'lama@riyadhpharma.example', phone: '+966512345678', approxUsers: 20, message: '',
-      organizationEmail: 'info@riyadhpharma.example', organizationAddress: 'King Fahd Road, Riyadh', organizationMapsUrl: '',
-      organizationWebsite: '', organizationDescription: 'Makes medicines.',
+      organizationEmail: 'info@riyadhpharma.example', organizationMapsUrl: '',
+      organizationWebsite: '', organizationDescription: 'Makes medicines.', organizationLocation: 'national',
+      organizationBuildingNumber: '1234', organizationStreetName: 'King Fahd Road', organizationDistrict: 'Al Olaya',
+      organizationCity: 'Riyadh', organizationPostalCode: '12345',
     } })
   })
 
@@ -25,9 +30,19 @@ describe('the access-requests Edge Function: Request Hawkim without Position', (
     expect(validateForm({ ...valid, jobTitle: 'x'.repeat(101) })).toEqual({ invalid: ['jobTitle'] })
   })
 
-  it('still requires everything else, and the organization email, an address or Google Maps link, and a description', () => {
+  it('still requires everything else, and the organization email, the five National address values and a description', () => {
     expect(validateForm({})).toEqual({ invalid: [
-      'organization', 'contactName', 'email', 'phone', 'organizationEmail', 'organizationAddress', 'organizationDescription', 'approxUsers',
+      'organization', 'contactName', 'email', 'phone', 'organizationEmail', 'organizationLocation',
+      'organizationDescription', 'approxUsers',
+    ] })
+    expect(validateForm({ organizationLocation: 'national' })).toEqual({ invalid: [
+      'organization', 'contactName', 'email', 'phone', 'organizationEmail',
+      'organizationBuildingNumber', 'organizationStreetName', 'organizationDistrict', 'organizationCity', 'organizationPostalCode',
+      'organizationDescription', 'approxUsers',
+    ] })
+    expect(validateForm({ organizationLocation: 'maps' })).toEqual({ invalid: [
+      'organization', 'contactName', 'email', 'phone', 'organizationEmail', 'organizationMapsUrl',
+      'organizationDescription', 'approxUsers',
     ] })
   })
 
@@ -50,32 +65,72 @@ describe('the access-requests Edge Function: the organization’s details', () =
   it('takes the Organization Profile’s rules', () => {
     expect(invalid({ organizationEmail: 'info@' })).toEqual(['organizationEmail'])
     expect(invalid({ organizationEmail: `${'e'.repeat(250)}@x.io` })).toEqual(['organizationEmail'])
-    expect(invalid({ organizationAddress: 'a'.repeat(301) })).toEqual(['organizationAddress'])
-    expect(invalid({ organizationAddress: 'Line one\nline two' })).toEqual(['organizationAddress'])
     expect(invalid({ organizationDescription: 'd'.repeat(1001) })).toEqual(['organizationDescription'])
-    expect(invalid({ organizationMapsUrl: `https://${'m'.repeat(2040)}.com` })).toEqual(['organizationMapsUrl'])
+    expect(invalid({ organizationLocation: 'maps', organizationMapsUrl: `https://${'m'.repeat(2040)}.com` })).toEqual(['organizationMapsUrl'])
     expect(invalid({ organizationWebsite: 'https://riyadh pharma.example' })).toEqual(['organizationWebsite'])
   })
 
-  it('needs an address or a Google Maps link (one is enough), and no website', () => {
-    expect(invalid({ organizationAddress: '', organizationMapsUrl: '' })).toEqual(['organizationAddress'])
-    expect(invalid({ organizationAddress: '', organizationMapsUrl: 'https://maps.google.com/?q=riyadh' })).toEqual([])
-    expect(invalid({ organizationWebsite: '' })).toEqual([])
+  it('needs a location, one of two: the National address or the Google Maps link', () => {
+    for (const location of [undefined, '', 'both', 'NATIONAL']) expect(invalid({ organizationLocation: location }), String(location)).toEqual(['organizationLocation'])
+    expect(invalid({ organizationLocation: 'maps' })).toEqual(['organizationMapsUrl'])
+    expect(invalid({ ...withMaps })).toEqual([])
+  })
+
+  it('keeps only the chosen location: the other one is "" whatever was sent', () => {
+    const national = (validateForm({ ...valid, organizationMapsUrl: 'https://www.youtube.com' }) as { form: RequestForm }).form
+    expect(national).toMatchObject({ organizationLocation: 'national', organizationBuildingNumber: '1234', organizationMapsUrl: '' })
+    const maps = (validateForm({ ...withMaps, organizationBuildingNumber: '12' }) as { form: RequestForm }).form
+    expect(maps).toMatchObject({
+      organizationLocation: 'maps', organizationMapsUrl: 'https://maps.app.goo.gl/AbC123', organizationBuildingNumber: '',
+      organizationStreetName: '', organizationDistrict: '', organizationCity: '', organizationPostalCode: '',
+    })
+    // The review email lists only the chosen location.
+    const labels = (html: string) => [...html.matchAll(/vertical-align:top;">([^<]+)</g)].map((match) => match[1])
+    expect(labels(detailsTable(maps))).toContain('Google Maps link')
+    expect(labels(detailsTable(maps))).not.toContain('Building number')
+    expect(detailsTable(maps)).toContain('>https://maps.app.goo.gl/AbC123<')
+    expect(labels(detailsTable(national))).not.toContain('Google Maps link')
+    // index.ts and the single file pass the choice to the database.
+    for (const file of [indexSource, singleFileSource]) expect(file).toContain('p_organization_location: f.organizationLocation,')
+  })
+
+  it('with the National address chosen, needs all five of its values; the Google Maps link and the website are optional', () => {
+    expect(invalid({ organizationMapsUrl: '', organizationWebsite: '' })).toEqual([])
+    expect(invalid({ organizationStreetName: ' ', organizationMapsUrl: 'https://maps.google.com/?q=riyadh' })).toEqual(['organizationStreetName'])
+    expect(invalid({ organizationDistrict: '', organizationCity: '' })).toEqual(['organizationDistrict', 'organizationCity'])
+    // A single-text address from an older form stands in for nothing.
+    expect(invalid({ organizationAddress: 'King Fahd Road, Riyadh', organizationBuildingNumber: '', organizationPostalCode: '' }))
+      .toEqual(['organizationBuildingNumber', 'organizationPostalCode'])
+  })
+
+  it('takes a building number of exactly 4 digits and a postal code of exactly 5, Arabic-Indic digits as 0 to 9', () => {
+    for (const number of ['123', '12345', '12a4', '12 4', '١٢٣']) expect(invalid({ organizationBuildingNumber: number }), number).toEqual(['organizationBuildingNumber'])
+    for (const code of ['1234', '123456', '1234a', '١٢٣٤']) expect(invalid({ organizationPostalCode: code }), code).toEqual(['organizationPostalCode'])
+    const form = (validateForm({ ...valid, organizationBuildingNumber: ' ١٢٣٤ ', organizationPostalCode: '١٢٣٤٥' }) as { form: RequestForm }).form
+    expect(form).toMatchObject({ organizationBuildingNumber: '1234', organizationPostalCode: '12345' })
+  })
+
+  it('takes street name, district and city in Arabic or English, 1 to 100 characters on one line', () => {
+    expect(validateForm({ ...valid, organizationStreetName: ' طريق الملك فهد ', organizationDistrict: 'العليا', organizationCity: 'الرياض' }))
+      .toMatchObject({ form: { organizationStreetName: 'طريق الملك فهد', organizationDistrict: 'العليا', organizationCity: 'الرياض' } })
+    expect(invalid({ organizationStreetName: 's'.repeat(100), organizationCity: 'م'.repeat(100) })).toEqual([])
+    expect(invalid({ organizationStreetName: 's'.repeat(101) })).toEqual(['organizationStreetName'])
+    expect(invalid({ organizationDistrict: 'Line one\nline two' })).toEqual(['organizationDistrict'])
   })
 
   it('takes https:// links only', () => {
-    expect(invalid({ organizationMapsUrl: 'http://maps.google.com/?q=riyadh' })).toEqual(['organizationMapsUrl'])
+    expect(invalid({ ...withMaps, organizationMapsUrl: 'http://maps.google.com/?q=riyadh' })).toEqual(['organizationMapsUrl'])
     expect(invalid({ organizationWebsite: 'http://riyadhpharma.example' })).toEqual(['organizationWebsite'])
     expect(invalid({ organizationWebsite: 'riyadhpharma.example' })).toEqual(['organizationWebsite'])
-    expect(invalid({ organizationWebsite: 'https://riyadhpharma.example', organizationMapsUrl: 'HTTPS://maps.google.com/?q=r' })).toEqual([])
+    expect(invalid({ ...withMaps, organizationWebsite: 'https://riyadhpharma.example', organizationMapsUrl: 'HTTPS://maps.google.com/?q=r' })).toEqual([])
   })
 
   it('takes only Google Maps links in the Google Maps field, as the website and the database (PBI 13)', () => {
-    expect(invalid({ organizationMapsUrl: 'https://www.youtube.com/watch?v=abc' })).toEqual(['organizationMapsUrl'])
-    expect(invalid({ organizationMapsUrl: 'https://google.com.evil.example/maps' })).toEqual(['organizationMapsUrl'])
-    expect(invalid({ organizationMapsUrl: 'https://www.google.com.sa/maps/place/Riyadh' })).toEqual([])
-    expect(invalid({ organizationMapsUrl: 'https://maps.app.goo.gl/AbC123' })).toEqual([])
-    expect(invalid({ organizationMapsUrl: 'https://goo.gl/maps/AbC123' })).toEqual([])
+    expect(invalid({ ...withMaps, organizationMapsUrl: 'https://www.youtube.com/watch?v=abc' })).toEqual(['organizationMapsUrl'])
+    expect(invalid({ ...withMaps, organizationMapsUrl: 'https://google.com.evil.example/maps' })).toEqual(['organizationMapsUrl'])
+    expect(invalid({ ...withMaps, organizationMapsUrl: 'https://www.google.com.sa/maps/place/Riyadh' })).toEqual([])
+    expect(invalid({ ...withMaps, organizationMapsUrl: 'https://maps.app.goo.gl/AbC123' })).toEqual([])
+    expect(invalid({ ...withMaps, organizationMapsUrl: 'https://goo.gl/maps/AbC123' })).toEqual([])
     // The same pattern in the dashboard's single file and in the website.
     expect(GOOGLE_MAPS_LINK.source).toBe(GOOGLE_MAPS_PATTERN.source)
     expect(singleFileSource).toContain(`const GOOGLE_MAPS_LINK =
@@ -105,12 +160,13 @@ describe('the access-requests Edge Function: the organization’s details', () =
     const html = detailsTable(form)
     const labels = [...html.matchAll(/vertical-align:top;">([^<]+)</g)].map((match) => match[1])
     expect(labels).toEqual([
-      'Organization', 'Contact person', 'Contact person email', 'Phone', 'Organization email', 'Address', 'Google Maps link',
+      'Organization', 'Contact person', 'Contact person email', 'Phone', 'Organization email',
+      'Building number', 'Street name', 'District', 'City', 'Postal code',
       'Website', 'Description', 'Approximate number of users', 'Message',
     ])
     expect(html).toContain('>https://riyadhpharma.example<')
-    // A Google Maps link not given: a dash.
-    expect(html).toContain('>Google Maps link</td><td style="padding:6px 0;color:#2A1B20;">—<')
+    // A website not given: a dash.
+    expect(detailsTable({ ...form, organizationWebsite: '' })).toContain('>Website</td><td style="padding:6px 0;color:#2A1B20;">—<')
   })
 })
 
@@ -128,7 +184,7 @@ describe('the single-file copy of the function (pasted in the dashboard)', () =>
     return text.slice(from, text.indexOf(end, from) + end.length)
   }
 
-  it.each(['validateForm', 'detailsTable', 'normalizePhone', 'sameEmails'])('has the same %s as form.ts', (name) => {
+  it.each(['validateForm', 'detailsTable', 'normalizePhone', 'sameEmails', 'toLatinDigits'])('has the same %s as form.ts', (name) => {
     expect(source(formSource, name).length).toBeGreaterThan(50)
     expect(source(singleFileSource, name)).toBe(source(formSource, name))
   })

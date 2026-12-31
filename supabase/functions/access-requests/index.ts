@@ -100,6 +100,9 @@ type StoredRequest = {
   /** null on requests sent before the form asked for them. */
   organization_email: string | null; organization_address: string | null; organization_maps_url: string | null
   organization_website: string | null; organization_description: string | null
+  /** The National address (20261230120000): null on requests sent before it; those have organization_address. */
+  organization_building_number: string | null; organization_street_name: string | null; organization_district: string | null
+  organization_city: string | null; organization_postal_code: string | null
 }
 
 async function submit(input: Record<string, unknown>): Promise<Response> {
@@ -117,7 +120,10 @@ async function submit(input: Record<string, unknown>): Promise<Response> {
     id = await rpc<string>("submit_access_request", {
       p_organization: f.organization, p_contact_name: f.contactName, p_job_title: f.jobTitle, p_email: f.email,
       p_phone: f.phone, p_approx_users: f.approxUsers, p_message: f.message, p_token_hash: tokenHash,
-      p_organization_email: f.organizationEmail, p_organization_address: f.organizationAddress,
+      p_organization_email: f.organizationEmail, p_organization_location: f.organizationLocation,
+      p_organization_building_number: f.organizationBuildingNumber, p_organization_street_name: f.organizationStreetName,
+      p_organization_district: f.organizationDistrict, p_organization_city: f.organizationCity,
+      p_organization_postal_code: f.organizationPostalCode,
       p_organization_maps_url: f.organizationMapsUrl, p_organization_website: f.organizationWebsite,
       p_organization_description: f.organizationDescription,
     })
@@ -188,6 +194,9 @@ function publicView(r: StoredRequest) {
     organizationEmail: r.organization_email, organizationAddress: r.organization_address,
     organizationMapsUrl: r.organization_maps_url, organizationWebsite: r.organization_website,
     organizationDescription: r.organization_description,
+    organizationBuildingNumber: r.organization_building_number, organizationStreetName: r.organization_street_name,
+    organizationDistrict: r.organization_district, organizationCity: r.organization_city,
+    organizationPostalCode: r.organization_postal_code,
   }
 }
 

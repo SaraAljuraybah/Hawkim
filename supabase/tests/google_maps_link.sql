@@ -28,13 +28,13 @@ begin
 end;
 $$;
 create function pg_temp.save_sql(p_maps_url text) returns text language sql as $$
-  select format('select public.save_organization_profile(%L, %L, %L, %L, %L, %L)',
-    'GM Pharma', 'info@gm.test', 'Makes medicines.', 'King Fahd Road, Riyadh', p_maps_url, 'https://gm.test');
+  select format('select public.save_organization_profile(%L, %L, %L, %L, %L, %L, %L, %L, %L, %L, %L)',
+    'GM Pharma', 'info@gm.test', 'Makes medicines.', 'maps', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', p_maps_url, 'https://gm.test');
 $$;
 create function pg_temp.submit_sql(p_organization text, p_maps_url text) returns text language sql as $$
-  select format('select public.submit_access_request(%L, %L, null, %L, %L, 10, null, %L, %L, %L, %L, null, %L)',
+  select format('select public.submit_access_request(%L, %L, null, %L, %L, 10, null, %L, %L, %L, %L, %L, %L, %L, %L, %L, null, %L)',
     p_organization, 'Request Person', lower(replace(p_organization, ' ', '-')) || '@test.invalid', '+966500000000', repeat('a', 64),
-    'info@organization.test', 'King Fahd Road, Riyadh', p_maps_url, 'A test organization.');
+    'info@organization.test', 'maps', '1234', 'King Fahd Road', 'Al Olaya', 'Riyadh', '12345', p_maps_url, 'A test organization.');
 $$;
 grant execute on function pg_temp.expect_error(text, text, text), pg_temp.act_as(uuid, text), pg_temp.save_sql(text),
   pg_temp.submit_sql(text, text) to public;
@@ -77,12 +77,12 @@ begin
   perform pg_temp.expect_error(pg_temp.save_sql('https://example.com/maps'), '22023', 'maps-url');
   assert (select o.maps_url is distinct from 'https://www.youtube.com/watch?v=abc' from public.organizations o
           where o.super_admin_id = '9b100000-0000-4000-8000-000000000001'), 'not saved';
-  v_profile := public.save_organization_profile('GM Pharma', 'info@gm.test', 'Makes medicines.', 'King Fahd Road, Riyadh',
-    ' https://maps.app.goo.gl/AbC123 ', 'https://gm.test');
+  v_profile := public.save_organization_profile('GM Pharma', 'info@gm.test', 'Makes medicines.', 'maps', '1234', 'King Fahd Road', 'Al Olaya',
+    'Riyadh', '12345', ' https://maps.app.goo.gl/AbC123 ', 'https://gm.test');
   assert v_profile->>'mapsUrl' = 'https://maps.app.goo.gl/AbC123', 'a Google Maps link is saved';
   -- The website keeps its own rule: any https:// link.
-  v_profile := public.save_organization_profile('GM Pharma', 'info@gm.test', 'Makes medicines.', 'King Fahd Road, Riyadh',
-    'https://www.google.com.sa/maps/place/Riyadh', 'https://www.youtube.com/@gm');
+  v_profile := public.save_organization_profile('GM Pharma', 'info@gm.test', 'Makes medicines.', 'maps', '1234', 'King Fahd Road', 'Al Olaya',
+    'Riyadh', '12345', 'https://www.google.com.sa/maps/place/Riyadh', 'https://www.youtube.com/@gm');
   assert v_profile->>'website' = 'https://www.youtube.com/@gm', 'website unchanged rule';
 
   -- ---------- Request Hawkim ----------
