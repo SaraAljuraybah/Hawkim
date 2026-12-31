@@ -391,9 +391,11 @@ describe('Active Admins and Deactivated Admins', () => {
   const actions = (html: string) => html.slice(html.indexOf('</h1>'), html.indexOf('admin-details-title'))
   beforeEach(() => { fixture.users.push(deleted('huda', 'Huda Saleh', 'huda@example.test')) })
 
-  it('has the two tabs right above the table, as on the Staff page, and no count', () => {
+  it('has the three tabs right above the table, as on the Staff page, and no count', () => {
     const html = at('/admin/admins')
-    expect(tabs(html)).toEqual([{ label: 'Active Admins', selected: true }, { label: 'Deactivated Admins', selected: false }])
+    expect(tabs(html)).toEqual([
+      { label: 'Active Admins', selected: true }, { label: 'Deactivated Admins', selected: false }, { label: 'Sent Invitations', selected: false },
+    ])
     expect(html).toMatch(/<div role="tablist" aria-label="Admin status"/)
     expect(html.indexOf('name="adminSort"')).toBeLessThan(html.indexOf('role="tablist"'))
     expect(html.indexOf('role="tablist"')).toBeLessThan(html.indexOf('role="tabpanel"'))
@@ -405,7 +407,7 @@ describe('Active Admins and Deactivated Admins', () => {
   it('lists active Admins only on Active Admins, and deleted Admins only on Deactivated Admins', () => {
     expect(names(at('/admin/admins'))).toEqual(['Amal Fahad', 'Nouf Saleh', 'Zaid Omar'])
     const html = at('/admin/admins?status=deactivated')
-    expect(tabs(html).map((tab) => tab.selected)).toEqual([false, true])
+    expect(tabs(html).map((tab) => tab.selected)).toEqual([false, true, false])
     expect(names(html)).toEqual(['Huda Saleh'])
   })
 

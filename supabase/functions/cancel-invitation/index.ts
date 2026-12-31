@@ -1,6 +1,7 @@
-// Cancel invitation (Staff → Sent Invitations): records the cancellation in the database as the calling
-// Admin, then blocks the invited person's sign-in account in Auth so no link of theirs works. The staff
-// profile and its details are kept (they are neither deactivated nor deleted). The steps are in flow.ts.
+// Cancel invitation (Sent Invitations on Staff and on Admins): records the cancellation in the database as the
+// calling Admin (an Admin's invitation: the Super Admin only), then blocks the invited person's sign-in account in
+// Auth so no link of theirs works. The profile and its details are kept (they are neither deactivated nor
+// deleted). The steps are in flow.ts.
 //
 // Runs with JWT verification on, and checks in the database that the caller is an active Admin.
 //   supabase functions deploy cancel-invitation --use-api

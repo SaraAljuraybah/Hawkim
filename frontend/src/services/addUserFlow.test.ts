@@ -29,7 +29,7 @@ beforeEach(() => {
     sendEmail: step('sendEmail', undefined),
     recordInvitation: step('recordInvitation', undefined),
     newLinkRef: vi.fn(() => LINK_REF),
-    invitationCancelled: step('invitationCancelled', false),
+    cancelledInvitationRole: step('cancelledInvitationRole', null),
     unblock: step('unblock', undefined),
     block: step('block', undefined),
     log: vi.fn(),
@@ -355,14 +355,14 @@ describe('Add Staff with the email of a staff member whose invitation was cancel
     steps.accountLink = vi.fn(async () => { calls.push('accountLink'); return { id: 'id-1', link: '', existing: true } })
     steps.isBanned = vi.fn(async () => { calls.push('isBanned'); return true })
     steps.profileState = vi.fn(async () => { calls.push('profileState'); return 'active' as const })
-    steps.invitationCancelled = vi.fn(async () => { calls.push('invitationCancelled'); return true })
+    steps.cancelledInvitationRole = vi.fn(async () => { calls.push('cancelledInvitationRole'); return 'staff' as const })
     steps.addUser = vi.fn(async () => { calls.push('addUser'); return { ...saved, reinvited: true } })
   }
 
   it('re-invites them: the same account, unblocked only after add_user, a new link, then the invitation recorded', async () => {
     cancelledAccount()
     const result = await addUserFlow(input, steps)
-    expect(calls).toEqual(['caller', 'checkNewUser', 'accountLink', 'isBanned', 'profileState', 'invitationCancelled', 'addUser', 'unblock', 'freshLink', 'sendEmail', 'recordInvitation'])
+    expect(calls).toEqual(['caller', 'checkNewUser', 'accountLink', 'isBanned', 'profileState', 'cancelledInvitationRole', 'addUser', 'unblock', 'freshLink', 'sendEmail', 'recordInvitation'])
     expect(steps.setRandomPassword).not.toHaveBeenCalled()
     expect(steps.unblock).toHaveBeenCalledWith('id-1')
     expect(steps.freshLink).toHaveBeenCalledWith('rana@example.test', LINK_REF)
@@ -392,7 +392,7 @@ describe('Add Staff with the email of a staff member whose invitation was cancel
 
   it('still refuses an account blocked for another reason, and an active person without a cancelled invitation', async () => {
     cancelledAccount()
-    steps.invitationCancelled = vi.fn(async () => false)
+    steps.cancelledInvitationRole = vi.fn(async () => null)
     expect(await addUserFlow(input, steps)).toEqual({ status: 409, body: { errorCode: 'account-blocked' } })
     steps.isBanned = vi.fn(async () => false)
     expect(await addUserFlow(input, steps)).toEqual({ status: 409, body: { errorCode: 'email-taken' } })
@@ -410,10 +410,62 @@ describe('Add Staff with the email of a staff member whose invitation was cancel
     expect(result.status).toBe(200)
   })
 
-  it('never re-invites through Add Admin', async () => {
+  it('never re-invites a staff member through Add Admin', async () => {
     cancelledAccount()
     const result = await addUserFlow({ ...input, permissions: ['admin'], position: '', departmentId: '' }, steps)
-    expect(steps.invitationCancelled).not.toHaveBeenCalled()
     expect(result).toEqual({ status: 409, body: { errorCode: 'account-blocked' } })
+    expect(steps.unblock).not.toHaveBeenCalled()
+    expect(steps.addUser).not.toHaveBeenCalled()
+  })
+})
+
+describe('Add Admin with the email of an Admin whose invitation was cancelled', () => {
+  const adminInput = { ...input, permissions: ['admin'], position: '', departmentId: '' }
+  const cancelledAdmin = () => {
+    steps.accountLink = vi.fn(async () => { calls.push('accountLink'); return { id: 'id-1', link: '', existing: true } })
+    steps.isBanned = vi.fn(async () => { calls.push('isBanned'); return true })
+    steps.profileState = vi.fn(async () => { calls.push('profileState'); return 'active' as const })
+    steps.cancelledInvitationRole = vi.fn(async () => { calls.push('cancelledInvitationRole'); return 'admin' as const })
+    steps.addUser = vi.fn(async () => { calls.push('addUser'); return { ...saved, position: null, departmentId: null, permissions: ['admin'], reinvited: true } })
+  }
+
+  it('re-invites them as Add Staff does a staff member: unblocked after add_user, a new link, then recorded', async () => {
+    cancelledAdmin()
+    const result = await addUserFlow(adminInput, steps)
+    expect(calls).toEqual(['caller', 'checkNewUser', 'accountLink', 'isBanned', 'profileState', 'cancelledInvitationRole', 'addUser', 'unblock', 'freshLink', 'sendEmail', 'recordInvitation'])
+    expect(steps.setRandomPassword).not.toHaveBeenCalled()
+    expect(steps.freshLink).toHaveBeenCalledWith('rana@example.test', LINK_REF)
+    expect(steps.recordInvitation).toHaveBeenCalledWith('id-1', LINK_REF)
+    expect(result.status).toBe(200)
+    expect(result.body.emailSent).toBe(true)
+  })
+
+  it('blocks the account again when the new invitation cannot be sent (still cancelled), and never deactivates them', async () => {
+    cancelledAdmin()
+    steps.sendEmail = vi.fn(async () => { throw new Error('SNDR 500') })
+    expect(await addUserFlow(adminInput, steps)).toEqual({ status: 502, body: { errorCode: 'invitation-failed' } })
+    expect(steps.block).toHaveBeenCalledWith('id-1')
+    expect(steps.deactivate).not.toHaveBeenCalled()
+    expect(steps.recordInvitation).not.toHaveBeenCalled()
+  })
+
+  it("is refused for anyone but the Super Admin before the account is touched, and said so", async () => {
+    steps.checkNewUser = vi.fn(async () => { calls.push('checkNewUser'); throw database('42501', 'super-admin-required') })
+    expect(await addUserFlow(adminInput, steps)).toEqual({ status: 403, body: { errorCode: 'super-admin-required' } })
+    expect(calls).toEqual(['caller', 'checkNewUser'])
+    // add_user checks again under the lock: still said so, and nothing is sent.
+    steps.checkNewUser = vi.fn(async () => {})
+    cancelledAdmin()
+    steps.addUser = vi.fn(async () => { throw database('42501', 'super-admin-required') })
+    expect(await addUserFlow(adminInput, steps)).toEqual({ status: 403, body: { errorCode: 'super-admin-required' } })
+    expect(steps.unblock).not.toHaveBeenCalled()
+    expect(steps.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('never re-invites an Admin through Add Staff', async () => {
+    cancelledAdmin()
+    expect(await addUserFlow(input, steps)).toEqual({ status: 409, body: { errorCode: 'account-blocked' } })
+    expect(steps.unblock).not.toHaveBeenCalled()
+    expect(steps.addUser).not.toHaveBeenCalled()
   })
 })

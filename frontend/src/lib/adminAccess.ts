@@ -15,6 +15,9 @@ import { isSystemAdmin } from './userAdmin'
  * | Reactivate a deleted Admin    | yes         | no    |
  * | Make Super Admin (transfer)   | yes         | no    |
  * | Delete the Super Admin        | no          | no    |
+ * | View Sent Invitations         | yes         | yes   |
+ * | Resend / Cancel an invitation | yes         | no    |
+ * | Cancel the Super Admin's      | no          | no    |
  */
 
 /** The administrators: active accounts with the Admin permission. */
@@ -22,13 +25,30 @@ export function administrators(activeUsers: User[]): User[] {
   return activeUsers.filter(isSystemAdmin)
 }
 
-/** The Admins page's Active Admins / Deactivated Admins tabs (`?status=deactivated`), as on the Staff page. */
-export const ADMIN_STATUSES = ['active', 'deactivated'] as const
+/**
+ * The Admins page's tabs, as on the Staff page: Active Admins (the default), Deactivated Admins (`?status=deactivated`)
+ * and Sent Invitations (`?status=invitations`).
+ */
+export const ADMIN_STATUSES = ['active', 'deactivated', 'invitations'] as const
 export type AdminStatus = (typeof ADMIN_STATUSES)[number]
 
-/** The administrators of one tab: active ones, or deleted ones (Deactivated Admins). `users` includes deleted accounts. */
-export function administratorsWithStatus(users: User[], status: AdminStatus): User[] {
-  return users.filter((user) => isSystemAdmin(user) && (status === 'deactivated' ? !!user.deletedAt : !user.deletedAt))
+/**
+ * The administrators of the Active Admins or Deactivated Admins tab: active ones, or deleted ones. `users` includes
+ * deleted accounts. `invited`: Admins whose invitation isn't activated (waiting, or cancelled), never on Active Admins
+ * (lib/staffInvitations.ts lists the waiting ones on Sent Invitations).
+ */
+export function administratorsWithStatus(users: User[], status: Exclude<AdminStatus, 'invitations'>, invited: ReadonlySet<string> = new Set()): User[] {
+  return users.filter((user) => isSystemAdmin(user) && (status === 'deactivated' ? !!user.deletedAt : !user.deletedAt && !invited.has(user.id)))
+}
+
+/** Resend and Cancel on the Admins page's Sent Invitations: only the Super Admin (as Delete Admin). */
+export function canManageAdminInvitations(viewerId: string, superAdminId: string | null): boolean {
+  return superAdminId !== null && viewerId === superAdminId
+}
+
+/** Cancel on a Sent Invitations row: as Resend, but never the Super Admin's own invitation. */
+export function canCancelAdminInvitation(viewerId: string, targetId: string, superAdminId: string | null): boolean {
+  return canManageAdminInvitations(viewerId, superAdminId) && targetId !== superAdminId
 }
 
 /** Only the Super Admin (a deleted Admin is never the Super Admin). */
@@ -66,6 +86,18 @@ export type AdminSort = (typeof ADMIN_SORTS)[number]
 export type AdminSortGroup = 'added' | 'name'
 /** The group each sort is listed under in the Sort menu: Date added (the default is its oldest first) or Name. */
 export const adminSortGroup = (sort: AdminSort): AdminSortGroup => (sort.startsWith('name-') ? 'name' : 'added')
+
+/**
+ * The Sort menu of a tab. On Sent Invitations the default is the newest sent first, on its own (no Date added
+ * group), then Name; 'newest' isn't offered there (an old link's ?sort=newest shows the default: see adminTabSort).
+ */
+export function adminSortMenu(invitations: boolean): { value: AdminSort; group?: AdminSortGroup }[] {
+  return ADMIN_SORTS.filter((sort) => !invitations || sort !== 'newest')
+    .map((value) => ({ value, ...(invitations && value === 'default' ? {} : { group: adminSortGroup(value) }) }))
+}
+
+/** The sort a tab shows: Sent Invitations has no 'newest' (its default is already the newest sent first). */
+export const adminTabSort = (sort: AdminSort, invitations: boolean): AdminSort => (invitations && sort === 'newest' ? 'default' : sort)
 
 export function listAdmins(
   admins: User[], superAdminId: string | null, query: string,

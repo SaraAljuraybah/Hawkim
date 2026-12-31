@@ -226,6 +226,8 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('get_divisions_departments()', 'public.get_divisions_departments()', false, null),
   ('get_unactivated_people()', '(select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.get_unactivated_people() x)', false, null),
   ('get_staff_invitations()', '(select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.get_staff_invitations() x)', false, null),
+  -- 20261230130000: the Admins page's Sent Invitations (the caller's organization's Admins only).
+  ('get_admin_invitations()', '(select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.get_admin_invitations() x)', false, null),
   ('get_my_expired_invitations()', '(select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.get_my_expired_invitations() x)', false, null),
   ('get_organization_name()', 'public.get_organization_name()', false, null),
   ('get_organization_profile()', 'public.get_organization_profile()', false, null),
@@ -245,6 +247,9 @@ insert into iso_case (fn, template, targeted, accepted) values
   ('organizational_structure_emails()', '(select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.organizational_structure_emails() x)', false, null),
   -- B's Super Admin: A's Admin gets the same answer as a made-up id (Admin not found).
   ('is_invitation_cancelled(uuid)', 'public.is_invitation_cancelled({author})', true, null),
+  -- 20261230130000: A's Admin and author get null, as a made-up id (nothing is said about another organization's people).
+  ('cancelled_invitation_role(uuid)', 'public.cancelled_invitation_role({admin})', true, null),
+  ('cancelled_invitation_role(uuid)', 'public.cancelled_invitation_role({author})', true, null),
   ('is_pending_reviewer(uuid,integer)', 'public.is_pending_reviewer({sop_review}, 1)', true, null),
   ('reactivate_admin(uuid)', 'public.reactivate_admin({admin})', true, null),
   ('reactivate_staff(uuid)', 'public.reactivate_staff({author})', true, null),

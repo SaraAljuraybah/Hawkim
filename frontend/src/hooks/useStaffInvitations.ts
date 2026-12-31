@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  cancelInvitation, fetchStaffInvitations, resendInvitation,
+  cancelInvitation, fetchAdminInvitations, fetchStaffInvitations, resendInvitation,
   type CancelInvitationFailure, type ResendFailureReason, type StaffInvitation,
 } from '../services/invitations'
 import { withCancelled, withResent } from '../lib/staffInvitations'
@@ -18,20 +18,29 @@ export interface StaffInvitations {
 
 /** The Staff page's staff invitations that aren't activated (get_staff_invitations), read when the page opens. */
 export function useStaffInvitations(): StaffInvitations {
+  return useInvitations(fetchStaffInvitations)
+}
+
+/** The Admins page's Admin invitations that aren't activated (get_admin_invitations), read when the page opens. */
+export function useAdminInvitations(): StaffInvitations {
+  return useInvitations(fetchAdminInvitations)
+}
+
+function useInvitations(fetchInvitations: () => Promise<StaffInvitation[]>): StaffInvitations {
   const [status, setStatus] = useState<StaffInvitations['status']>('loading')
   const [invitations, setInvitations] = useState<StaffInvitation[]>([])
   const mounted = useRef(true)
 
   const reload = useCallback(async () => {
     try {
-      const list = await fetchStaffInvitations()
+      const list = await fetchInvitations()
       if (!mounted.current) return
       setInvitations(list)
       setStatus('ready')
     } catch {
       if (mounted.current) setStatus('failed')
     }
-  }, [])
+  }, [fetchInvitations])
 
   useEffect(() => {
     mounted.current = true

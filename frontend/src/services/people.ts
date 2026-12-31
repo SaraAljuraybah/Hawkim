@@ -271,6 +271,8 @@ export type AddUserFailure =
   | 'deactivated-admin'
   /** Add Staff and Add Admin: the email is a deactivated staff member's, reactivated from the Deactivated Staff tab instead. */
   | 'deactivated-staff'
+  /** Add Admin only: the email is an Admin's whose invitation was cancelled; only the Super Admin invites them again. */
+  | 'super-admin-required'
 
 export class AddUserError extends Error {
   readonly reason: AddUserFailure
@@ -284,13 +286,15 @@ export class AddUserError extends Error {
 
 const ADD_USER_FAILURES: AddUserFailure[] = [
   'email-taken', 'invalid', 'admin-exclusive', 'approver-quality', 'department-unavailable', 'permission-in-use', 'account-failed', 'account-blocked',
-  'admin-managed-separately', 'invitation-failed', 'deactivated-admin', 'deactivated-staff',
+  'admin-managed-separately', 'invitation-failed', 'deactivated-admin', 'deactivated-staff', 'super-admin-required',
 ]
 
 async function addUserError(error: unknown): Promise<AddUserError> {
   if (!(error instanceof FunctionsHttpError)) return new AddUserError('failed')
   const response = error.context as Response
   const payload = (await response.json().catch(() => ({}))) as { errorCode?: string; inUse?: string }
+  // An Admin's re-invite by someone other than the Super Admin (20261230130000): said as such, not as a lost session.
+  if (response.status === 403 && payload.errorCode === 'super-admin-required') return new AddUserError('super-admin-required')
   // Refused by the platform (no errorCode) or the function: the session has expired, or isn't an admin's.
   if (response.status === 401 || response.status === 403) return new AddUserError('forbidden')
   const reason = ADD_USER_FAILURES.find((item) => item === payload.errorCode) ?? 'failed'

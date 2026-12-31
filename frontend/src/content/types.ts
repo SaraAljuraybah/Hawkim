@@ -2101,6 +2101,14 @@ export interface AdminStaffInvitationsContent {
 }
 
 /**
+ * Admins → Sent Invitations: Admins who were invited and haven't activated their account. As on Staff, but the
+ * Preview shows what Add Admin asks for (no division, department or position).
+ */
+export type AdminInvitationsContent = Omit<AdminStaffInvitationsContent, 'preview'> & {
+  preview: { name: string; email: string; phone: string; permission: string; notSet: string; close: string }
+}
+
+/**
  * Delete on Staff (the Active Staff tab, a staff member's page and Edit Staff): deactivates the staff member
  * (nothing is removed). `{name}` is replaced.
  */
@@ -2314,12 +2322,15 @@ export interface AdminsContent {
     search: { label: string; placeholder: string }
     /** The Filter's Role section. */
     role: { legend: string; count: CountText }
-    /** The orders, each listed under its group: Date added (the default, oldest first, and newest first) or Name. */
-    sort: { label: string; options: Record<AdminSort, string>; groups: Record<AdminSortGroup, string> }
+    /**
+     * The orders, each listed under its group: Date added (the default, oldest first, and newest first) or Name.
+     * `invitationsDefault`: the default on Sent Invitations (the newest sent first).
+     */
+    sort: { label: string; options: Record<AdminSort, string>; groups: Record<AdminSortGroup, string>; invitationsDefault: string }
     clearFilters: string
     tableLabel: string
-    /** The Active Admins / Deactivated Admins tabs (`?status=deactivated`), as on the Staff page. */
-    tabs: { label: string; active: string; deactivated: string }
+    /** The Active Admins / Deactivated Admins / Sent Invitations tabs (`?status=deactivated`, `?status=invitations`), as on the Staff page. */
+    tabs: { label: string; active: string; deactivated: string; invitations: string }
     /** `preview`, `edit`, `delete`: the action columns' headings; `reactivate` replaces `delete` on Deactivated Admins. */
     columns: { name: string; email: string; phone: string; role: string; preview: string; edit: string; delete: string; reactivate: string }
     none: string
@@ -2333,6 +2344,8 @@ export interface AdminsContent {
     /** The administrators or the Super Admin couldn't be loaded. */
     loadFailed: string
     retry: string
+    /** The Sent Invitations tab. */
+    invitations: AdminInvitationsContent
   }
   add: {
     title: string
@@ -2342,9 +2355,10 @@ export interface AdminsContent {
     notAdded: string
     /**
      * `deactivated-admin`: the email is a deleted Admin's (reactivated from the Deactivated Admins tab instead);
-     * `deactivated-staff`: a deactivated staff member's (reactivated from the Deactivated Staff tab instead).
+     * `deactivated-staff`: a deactivated staff member's (reactivated from the Deactivated Staff tab instead);
+     * `super-admin-required`: an Admin's whose invitation was cancelled (only the Super Admin invites them again).
      */
-    failures: Record<'forbidden' | 'email-taken' | 'invalid' | 'account-failed' | 'account-blocked' | 'deactivated-admin' | 'deactivated-staff' | 'failed', string>
+    failures: Record<'forbidden' | 'email-taken' | 'invalid' | 'account-failed' | 'account-blocked' | 'deactivated-admin' | 'deactivated-staff' | 'super-admin-required' | 'failed', string>
   }
   form: UserFormText
   edit: {

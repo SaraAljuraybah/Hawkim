@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react'
 import { Send, XCircle } from 'lucide-react'
 import { adminEn } from '../../content/admin.en'
+import type { AdminStaffInvitationsContent } from '../../content/types'
 import type { User } from '../../data/mock/types'
 import { resendMessage } from '../../lib/invitations'
 import type { CancelInvitationFailure, ResendFailureReason } from '../../services/invitations'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { IconButton } from '../ui/IconButton'
 
-const text = adminEn.usersList.invitations
+/** The row buttons' wording: Staff's by default; the Admins page passes its own. */
+type InvitationActionsText = Pick<AdminStaffInvitationsContent, 'actions' | 'cancel' | 'resendRefused'>
+const staffText: InvitationActionsText = adminEn.usersList.invitations
 
 interface ResendInvitationButtonProps {
   user: User
@@ -16,6 +19,7 @@ interface ResendInvitationButtonProps {
   resend: (userId: string) => Promise<{ ok: true; email: string } | { ok: false; reason: ResendFailureReason }>
   onSent: (message: string) => void
   onRefused: (title: string, reasons: string[], reason: ResendFailureReason) => void
+  text?: InvitationActionsText
 }
 
 /**
@@ -23,7 +27,7 @@ interface ResendInvitationButtonProps {
  * makes a new link (the old one stops working) and emails it; the Sent Date and the 24 hours start again.
  * While it runs the button shows a loader and another press does nothing; on failure nothing changes.
  */
-export function ResendInvitationButton({ user, expired, resend, onSent, onRefused }: ResendInvitationButtonProps) {
+export function ResendInvitationButton({ user, expired, resend, onSent, onRefused, text = staffText }: ResendInvitationButtonProps) {
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const named = (line: string) => line.replace('{name}', user.name)
@@ -59,6 +63,7 @@ interface CancelInvitationButtonProps {
   cancel: (userId: string) => Promise<{ ok: true } | { ok: false; reason: CancelInvitationFailure }>
   onCancelled: (message: string) => void
   onRefused: (title: string, reasons: string[], reason: CancelInvitationFailure) => void
+  text?: InvitationActionsText
 }
 
 /**
@@ -66,7 +71,7 @@ interface CancelInvitationButtonProps {
  * the cancel-invitation Edge Function. The link stops working and the person can't sign in; their staff
  * information is kept and they aren't deactivated. Nothing changes on screen until the server has done it.
  */
-export function CancelInvitationButton({ user, cancel, onCancelled, onRefused }: CancelInvitationButtonProps) {
+export function CancelInvitationButton({ user, cancel, onCancelled, onRefused, text = staffText }: CancelInvitationButtonProps) {
   const dialog = text.cancel
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)

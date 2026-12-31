@@ -1,6 +1,7 @@
 import type { Department, User } from '../data/mock/types'
 import type { StaffInvitation } from '../services/invitations'
-import { staffCompare, type StaffSort } from './userAdmin'
+import type { AdminSort } from './adminAccess'
+import { isSystemAdmin, staffCompare, type StaffSort } from './userAdmin'
 
 /** Sent Invitations' statuses, and its Filter's choices (`?invitation=sent,expired`). */
 export const INVITATION_STATUSES = ['sent', 'expired'] as const
@@ -49,6 +50,38 @@ export function invitationRows(users: User[], invitations: StaffInvitation[]): I
     const user = byId.get(invitation.userId)
     return !invitation.cancelled && user && !user.deletedAt && !user.permissions.includes('admin') ? [{ user, invitation }] : []
   })
+}
+
+/**
+ * The Admins page's Sent Invitations rows: Admins (never staff, never deleted) whose invitation is waiting (not
+ * cancelled), matched with their profile. Invitations of people the list doesn't have are left out.
+ */
+export function adminInvitationRows(users: User[], invitations: StaffInvitation[]): InvitationRow[] {
+  const byId = new Map(users.map((user) => [user.id, user]))
+  return invitations.flatMap((invitation) => {
+    const user = byId.get(invitation.userId)
+    return !invitation.cancelled && user && !user.deletedAt && isSystemAdmin(user) ? [{ user, invitation }] : []
+  })
+}
+
+/**
+ * The Admins page's Sent Invitations rows matching the search (full name and email, ignoring case) and the status
+ * Filter (none: All); 'default' is the newest sent first, or A to Z / Z to A by name.
+ */
+export function filterAdminInvitations(
+  rows: InvitationRow[],
+  filter: { query: string; statuses: InvitationStatus[]; sort?: AdminSort },
+  now: number,
+): InvitationRow[] {
+  const text = filter.query.trim().toLowerCase()
+  const byName = (a: InvitationRow, b: InvitationRow) => a.user.name.localeCompare(b.user.name) || a.user.id.localeCompare(b.user.id)
+  const newestFirst = (a: InvitationRow, b: InvitationRow) => Date.parse(b.invitation.sentAt) - Date.parse(a.invitation.sentAt) || byName(a, b)
+  const order = filter.sort === 'name-asc' ? byName : filter.sort === 'name-desc' ? (a: InvitationRow, b: InvitationRow) => -byName(a, b) : newestFirst
+  return rows
+    .filter(({ user, invitation }) =>
+      (!text || user.name.toLowerCase().includes(text) || user.email.toLowerCase().includes(text)) &&
+      (filter.statuses.length === 0 || filter.statuses.includes(invitationStatus(invitation, now))))
+    .sort(order)
 }
 
 export interface InvitationFilter {

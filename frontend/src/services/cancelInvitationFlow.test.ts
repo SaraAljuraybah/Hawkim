@@ -57,6 +57,8 @@ describe('cancelling an invitation', () => {
     ['no-invitation', 404],
     ['not-found', 404],
     ['admin-managed-separately', 403],
+    ['super-admin-required', 403],
+    ['super-admin-protected', 409],
     ['forbidden', 403],
   ])('refuses %s without touching the account', async (hint, status) => {
     steps.cancel = vi.fn(async () => { throw database(hint === 'not-found' || hint === 'no-invitation' ? 'P0002' : '23514', hint) })

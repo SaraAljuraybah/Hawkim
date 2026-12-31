@@ -225,9 +225,12 @@ export function validateNewUser(user: NewUser, activeUsers: User[], departments:
   const department = departments.find((item) => item.id === user.departmentId)
   const outsideDivision = !!department && !!user.divisionId && departmentsInDivision([department], user.divisionId).length === 0
   const staff = !isSystemAdmin(user)
-  // A staff member whose invitation was cancelled is re-invited by Add Staff only (never made an Admin).
+  // A staff member whose invitation was cancelled is re-invited by Add Staff only (never made an Admin), and an
+  // Admin whose invitation was cancelled by Add Admin only (20261230130000).
   const cancelledStaff = (other: User) => other.invitation === 'cancelled' && !isSystemAdmin(other)
-  const taken = activeUsers.find((other) => other.email.toLowerCase() === email && !(staff && cancelledStaff(other)))
+  const cancelledAdmin = (other: User) => other.invitation === 'cancelled' && isSystemAdmin(other)
+  const taken = activeUsers.find((other) => other.email.toLowerCase() === email
+    && !(staff ? cancelledStaff(other) : cancelledAdmin(other)))
   return {
     name: user.name.trim() ? undefined : 'name-required',
     email: !EMAIL_PATTERN.test(email)

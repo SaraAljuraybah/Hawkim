@@ -108,6 +108,8 @@ export const adminEn: AdminContent = {
           'not-found': 'This staff member no longer exists. Reload the page.',
           'no-invitation': 'There is no invitation to cancel for {name}.',
           'admin-managed-separately': 'Admins are managed on the Admins page.',
+          'super-admin-required': 'Only the Super Admin can cancel Admin invitations.',
+          'super-admin-protected': 'The Super Admin’s invitation can’t be cancelled.',
           forbidden: 'You don’t have permission to cancel invitations. Sign in again and retry.',
           'cancel-failed': 'The invitation couldn’t be cancelled. Nothing changed; try again.',
           failed: 'Check your connection and try again.',

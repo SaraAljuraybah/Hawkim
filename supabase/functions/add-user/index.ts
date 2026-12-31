@@ -2,6 +2,8 @@
 // through the database, and emails an invitation to set a password. The steps are in flow.ts.
 // Add Staff with a deactivated staff member's email reactivates them (the same account and profile)
 // with a new password-setup link; if that invitation can't be sent, they are deactivated again.
+// Add Staff with the email of a staff member whose invitation was cancelled, and Add Admin with an Admin's,
+// re-invite them (the same account and profile); needs 20261230130000_admin_invitations.sql (cancelled_invitation_role).
 //
 // Runs with JWT verification on, and checks in the database that the caller is an active Admin.
 //   supabase functions deploy add-user --use-api
@@ -119,7 +121,8 @@ Deno.serve(async (request) => {
         if (error) throw new Error(`read profile ${error.code}`)
         return !data ? "none" : data.deleted_at ? "deactivated" : "active"
       },
-      invitationCancelled: (id) => rpc<boolean>("is_invitation_cancelled", { p_user_id: id }).then((value) => value === true),
+      cancelledInvitationRole: (id) => rpc<unknown>("cancelled_invitation_role", { p_user_id: id })
+        .then((value) => (value === "staff" || value === "admin" ? value : null)),
       unblock: async (id) => {
         const response = await authAdmin(`users/${id}`, { method: "PUT", body: JSON.stringify({ ban_duration: "none", password: randomPassword() }) })
         if (!response.ok) throw new Error(`unblock account ${response.status}`)

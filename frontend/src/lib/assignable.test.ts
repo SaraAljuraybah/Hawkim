@@ -62,7 +62,15 @@ describe('Add Staff with the email of someone not activated', () => {
     // Everyone else's email is simply taken, as before.
     expect(validateNewUser({ ...admin, email: 'waiting@example.test' }, everyone).email).toBe('email-taken')
     expect(validateNewUser({ ...admin, email: 'legacy@example.test' }, everyone).email).toBe('email-taken')
+  })
+
+  it("re-invites an Admin whose invitation was cancelled through Add Admin only (Add Staff: taken)", () => {
+    const admin = { ...staff, permissions: ['admin' as const], position: '', departmentId: '', divisionId: '' }
     const cancelledAdmin = person('boss', { invitation: 'cancelled', permissions: ['admin'] })
-    expect(validateNewUser({ ...admin, email: 'boss@example.test' }, [cancelledAdmin]).email).toBe('email-taken')
+    expect(validateNewUser({ ...admin, email: 'boss@example.test' }, [cancelledAdmin]).email).toBeUndefined()
+    expect(validateNewUser({ ...staff, email: 'boss@example.test' }, [cancelledAdmin]).email).toBe('email-taken')
+    // A waiting Admin invitation isn't cancelled: taken.
+    const waitingAdmin = person('boss', { invitation: 'pending', permissions: ['admin'] })
+    expect(validateNewUser({ ...admin, email: 'boss@example.test' }, [waitingAdmin]).email).toBe('email-taken')
   })
 })

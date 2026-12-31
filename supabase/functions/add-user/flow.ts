@@ -7,6 +7,8 @@ export type AddUserFailure =
   | "unauthorized" | "forbidden" | "invalid" | "email-taken" | "admin-exclusive" | "approver-quality"
   | "department-unavailable" | "permission-in-use" | "account-failed" | "account-blocked" | "failed"
   | "admin-managed-separately" | "invitation-failed" | "deactivated-admin" | "deactivated-staff"
+  /** Add Admin with the email of an Admin whose invitation was cancelled: only the Super Admin re-invites them. */
+  | "super-admin-required"
 
 /** A System Admin (the Admin permission) has no department or position: both are null. */
 export type NewUserDetails = {
@@ -17,7 +19,7 @@ export type SavedUser = {
   id: string; email: string; name: string; initials: string; phone: string; position: string | null; departmentId: string | null; permissions: string[]
   /** add_user brought back a deactivated profile (the same account and profile ids). */
   reactivated?: boolean
-  /** add_user re-invited a staff member whose invitation was cancelled (the same account and profile ids). */
+  /** add_user re-invited a staff member or Admin whose invitation was cancelled (the same account and profile ids). */
   reinvited?: boolean
 }
 
@@ -47,8 +49,11 @@ export interface AddUserSteps {
   isBanned(id: string): Promise<boolean>
   /** This account's profile, as the caller: none, active, or deactivated (Delete Staff, Delete Admin). */
   profileState(id: string): Promise<"none" | "active" | "deactivated">
-  /** is_invitation_cancelled, as the caller: a staff member of this organization whose invitation was cancelled. */
-  invitationCancelled(id: string): Promise<boolean>
+  /**
+   * cancelled_invitation_role, as the caller: 'staff' or 'admin' for a person of this organization whose invitation
+   * was cancelled, otherwise null.
+   */
+  cancelledInvitationRole(id: string): Promise<"staff" | "admin" | null>
   /**
    * Re-invite: lifts the ban Cancel invitation put on the account, with a password nobody knows (every earlier
    * link and session stays dead). Service key.
@@ -129,6 +134,8 @@ const REFUSALS: AddUserFailure[] = [
 /** What the database refused, in the app's words. */
 function databaseRefusal(error: unknown): Result {
   if (!(error instanceof DatabaseError)) return refused(500, "failed")
+  // Before the generic 42501: check_new_user and add_user refuse an Admin's re-invite by anyone but the Super Admin.
+  if (error.hint === "super-admin-required") return refused(403, "super-admin-required")
   if (error.code === "42501" || error.code?.startsWith("PGRST30")) return refused(403, "forbidden")
   const hinted = REFUSALS.find((reason) => reason === error.hint)
   if (hinted === "permission-in-use") return refused(409, hinted, { inUse: error.details ?? "" })
@@ -156,14 +163,17 @@ export async function addUserFlow(input: unknown, steps: AddUserSteps): Promise<
   let account: { id: string; link: string; existing: boolean }
   // Add Staff with a deactivated staff member's email (Add Admin keeps its own order below).
   let staffReactivation = false
-  // Add Staff with the email of a staff member whose invitation was cancelled: the same account and profile.
+  // Add Staff with the email of a staff member whose invitation was cancelled, or Add Admin with an Admin's: the
+  // same account and profile.
   let reinvite = false
+  const addingAdmin = user.permissions.includes("admin")
   try {
     account = await steps.accountLink(user.email, user.name, linkRef)
     if (account.existing) {
       const banned = await steps.isBanned(account.id)
       const state = await steps.profileState(account.id)
-      reinvite = state === "active" && !user.permissions.includes("admin") && await steps.invitationCancelled(account.id)
+      // Only the same way they were added: a staff member by Add Staff, an Admin by Add Admin.
+      reinvite = state === "active" && await steps.cancelledInvitationRole(account.id) === (addingAdmin ? "admin" : "staff")
       // Blocked for another reason (not a cancelled invitation): never unblocked here.
       if (banned && !reinvite) return refused(409, "account-blocked")
       // Its email may have changed since: never touch the password of someone already using Hawkim.

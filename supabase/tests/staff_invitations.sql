@@ -189,7 +189,8 @@ begin
   -- ---------- Cancel: refusals ----------
   perform pg_temp.act_as(admin);
   perform pg_temp.expect_error(format('select public.cancel_invitation(%L)', s4), '23514', 'already-activated');
-  perform pg_temp.expect_error(format('select public.cancel_invitation(%L)', a6), '42501', 'admin-managed-separately');
+  -- An Admin's invitation: the Super Admin's to cancel only (20261230130000; before, admin-managed-separately).
+  perform pg_temp.expect_error(format('select public.cancel_invitation(%L)', a6), '42501', 'super-admin-required');
   perform pg_temp.expect_error(format('select public.cancel_invitation(%L)', other_staff), 'P0002', 'not-found');
   perform pg_temp.expect_error(format('select public.cancel_invitation(%L)', s5), 'P0002', 'not-found');
   perform pg_temp.expect_error(format('select public.cancel_invitation(%L)', gen_random_uuid()), 'P0002', 'not-found');

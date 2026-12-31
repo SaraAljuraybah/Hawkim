@@ -1,4 +1,4 @@
-// The steps of Cancel invitation (Staff → Sent Invitations), apart from Deno and the network, so they can be
+// The steps of Cancel invitation (Sent Invitations on Staff and on Admins), apart from Deno and the network, so they can be
 // tested with fakes. Called by index.ts. The service key never appears in a response or a log.
 
 import { DatabaseError } from "../add-user/flow.ts"
@@ -6,7 +6,7 @@ import { validateRequest } from "../resend-invitation/flow.ts"
 
 export type CancelFailure =
   | "unauthorized" | "forbidden" | "invalid" | "not-found" | "no-invitation" | "already-activated"
-  | "admin-managed-separately" | "cancel-failed" | "failed"
+  | "admin-managed-separately" | "super-admin-required" | "super-admin-protected" | "cancel-failed" | "failed"
 
 export interface CancelSteps {
   /** The Auth server verifies the session, then the database's active, non-banned Admin check. */
@@ -30,6 +30,9 @@ const refused = (status: number, errorCode: CancelFailure): Result => ({ status,
 const REFUSALS: Partial<Record<string, [number, CancelFailure]>> = {
   forbidden: [403, "forbidden"],
   "admin-managed-separately": [403, "admin-managed-separately"],
+  // An Admin's invitation (20261230130000): the Super Admin's to cancel, and never the Super Admin's own.
+  "super-admin-required": [403, "super-admin-required"],
+  "super-admin-protected": [409, "super-admin-protected"],
   "not-found": [404, "not-found"],
   "no-invitation": [404, "no-invitation"],
   "already-activated": [409, "already-activated"],
@@ -51,7 +54,7 @@ export async function cancelInvitationFlow(input: unknown, steps: CancelSteps): 
   const userId = validateRequest(input)
   if (!userId) return refused(400, "invalid")
 
-  // Under the row's lock: a staff member of the caller's organization, not activated. From here on the
+  // Under the row's lock: a person of the caller's organization (an Admin: the Super Admin only), not activated. From here on the
   // database treats them as no active user, and Resend refuses the invitation.
   let cancellation: { cancelledAt: string; already: boolean }
   try {
