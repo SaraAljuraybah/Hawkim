@@ -22,6 +22,16 @@ export function members(departmentId: DepartmentId, users: User[]): User[] {
 }
 
 /**
+ * Members who have activated their account: the Dashboard's Employees count and the department's Users list,
+ * as the Organizational Structure page. Someone whose invitation is sent, expired or cancelled (`invitation`) is
+ * left out until they activate; people with no invitation record count as activated. Removing a department still
+ * counts every member (removalBlockers).
+ */
+export function activatedMembers(departmentId: DepartmentId, users: User[]): User[] {
+  return members(departmentId, users).filter((user) => !user.invitation)
+}
+
+/**
  * With access: active users from other departments with read-only published-directory
  * access through an approved request (each user once), separate from membership.
  */

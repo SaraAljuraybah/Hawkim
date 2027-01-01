@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Department, Sop, User, UserRequest } from '../data/mock/types'
 import type { Status } from '../types/status'
 import {
+  activatedMembers,
   departmentIdFor,
   members,
   removalBlockers,
@@ -88,6 +89,32 @@ describe('members and users with access', () => {
       accessRequest('faisal', 'quality', 'approved'), // already a member
     ]
     expect(withAccess('quality', users, requests).map((person) => person.id)).toEqual(['sara'])
+  })
+})
+
+describe('activated members (Dashboard Employees count, Department Details Users list)', () => {
+  it('leaves out members whose invitation is sent, expired or cancelled; no invitation record counts as activated', () => {
+    const users = [
+      user('sara', 'it'), // no invitation record: counts as activated
+      { ...user('pending', 'it'), invitation: 'pending' as const }, // sent or expired, not activated
+      { ...user('cancelled', 'it'), invitation: 'cancelled' as const },
+      user('gone', 'it', true),
+      { ...user('nouf', 'it'), permissions: ['admin' as const] },
+      user('faisal', 'quality'),
+    ]
+    expect(activatedMembers('it', users).map((member) => member.id)).toEqual(['sara'])
+  })
+
+  it('lists someone once they activate (fetchPeople no longer sets invitation)', () => {
+    const before = [user('sara', 'it'), { ...user('reem', 'it'), invitation: 'pending' as const }]
+    expect(activatedMembers('it', before).map((member) => member.id)).toEqual(['sara'])
+    const after = [user('sara', 'it'), user('reem', 'it')]
+    expect(activatedMembers('it', after).map((member) => member.id)).toEqual(['sara', 'reem'])
+  })
+
+  it('still blocks removing a department that has only members who have not activated', () => {
+    const users = [{ ...user('pending', 'quality'), invitation: 'pending' as const }, { ...user('cancelled', 'quality'), invitation: 'cancelled' as const }]
+    expect(kinds({ ...empty, users })).toEqual(['members 2'])
   })
 })
 

@@ -2,9 +2,11 @@
 -- Calls get_organizational_structure as the API would (role authenticated, the caller's id in the JWT
 -- claims). Everything is rolled back at the end.
 -- 20261214120000_organizational_structure_cancelled_invitations.sql (PBI 34): a person whose invitation was
--- cancelled is left out of their department; a pending invitation, an activated one and a person invited
--- again after a cancel stay; a deactivated person stays out, as before.
--- Run without that migration, the cancelled person is listed and this test fails.
+-- cancelled is left out of their department; a deactivated person stays out, as before.
+-- Since 20270101120000_organizational_structure_activated_only.sql a pending invitation keeps the person out too,
+-- and a person invited again after a cancel is listed once they activate (organizational_structure_activated_only.sql
+-- covers every status).
+-- Run without 20261214120000, the cancelled person is listed and this test fails.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -47,11 +49,10 @@ begin
   perform set_config('request.jwt.claim.sub', 'c9a00000-0000-4000-8000-000000000001', true);
   ids := pg_temp.listed('osc-home');
   assert ids = array[
-    'c9a00000-0000-4000-8000-000000000001', 'c9a00000-0000-4000-8000-000000000002',
-    'c9a00000-0000-4000-8000-000000000004', 'c9a00000-0000-4000-8000-000000000005'
-  ], 'Without the cancelled (3) and the deactivated (6) person: ' || ids::text;
+    'c9a00000-0000-4000-8000-000000000001', 'c9a00000-0000-4000-8000-000000000004'
+  ], 'Without the cancelled (3) and the deactivated (6) person, nor the not yet activated (2, 5): ' || ids::text;
 
-  -- Cancelled, then invited again (as resend after an undo): listed again.
+  -- Cancelled, then invited again (as resend after an undo): listed again once they activate.
   reset role;
   update public.user_invitations set cancelled_at = now() where user_id = 'c9a00000-0000-4000-8000-000000000005';
   set local role authenticated;
@@ -59,7 +60,11 @@ begin
   reset role;
   update public.user_invitations set cancelled_at = null, sent_at = now() where user_id = 'c9a00000-0000-4000-8000-000000000005';
   set local role authenticated;
-  assert 'c9a00000-0000-4000-8000-000000000005' = any (pg_temp.listed('osc-home')), 'Invited again: listed';
+  assert not ('c9a00000-0000-4000-8000-000000000005' = any (pg_temp.listed('osc-home'))), 'Invited again, not activated: left out';
+  reset role;
+  update public.user_invitations set activated_at = now() where user_id = 'c9a00000-0000-4000-8000-000000000005';
+  set local role authenticated;
+  assert 'c9a00000-0000-4000-8000-000000000005' = any (pg_temp.listed('osc-home')), 'Invited again, then activated: listed';
 end;
 $$;
 

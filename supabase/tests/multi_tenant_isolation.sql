@@ -499,6 +499,37 @@ begin
   perform pg_temp.as_owner();
   assert v_structure like '%+966512345603%', 'A sees its own staff''s phone numbers';
   assert v_structure not like '%+96651234561_%', 'A sees a phone number of B''s';
+
+  -- 20270101120000: only people who have activated their account are listed, each organization by its own
+  -- invitations. B's reviewer gets a pending invitation: B's Admin and B's author no longer see them, and A's
+  -- list doesn't change. Then A's person gets one too, and B's reviewer activates: each list follows its own.
+  insert into public.user_invitations (user_id, sent_at) values ('99000000-0000-4000-8000-000000000013', now());
+  for v_user in select unnest(array['99000000-0000-4000-8000-000000000011', '99000000-0000-4000-8000-000000000012']::uuid[]) loop
+    perform pg_temp.act_as(v_user);
+    v_structure := public.get_organizational_structure()::text;
+    perform pg_temp.as_owner();
+    assert v_structure like '%99000000-0000-4000-8000-000000000012%', 'B still sees its activated author';
+    assert v_structure not like '%99000000-0000-4000-8000-000000000013%', 'B sees its reviewer who hasn''t activated';
+  end loop;
+  perform pg_temp.act_as('99000000-0000-4000-8000-000000000002');
+  v_structure := public.get_organizational_structure()::text;
+  perform pg_temp.as_owner();
+  assert v_structure like '%+966512345603%', 'B''s pending invitation changed A''s list';
+
+  insert into public.user_invitations (user_id, sent_at)
+  select p.id, now() from public.profiles p where p.organization_id = i.a_org and p.phone = '+966512345603';
+  update public.user_invitations set activated_at = now() where user_id = '99000000-0000-4000-8000-000000000013';
+  perform pg_temp.act_as('99000000-0000-4000-8000-000000000002');
+  v_structure := public.get_organizational_structure()::text;
+  perform pg_temp.as_owner();
+  assert v_structure not like '%+966512345603%', 'A sees its person who hasn''t activated';
+  assert v_structure not like '%99000000-0000-4000-8000-00000000001_%', 'A sees one of B''s people';
+  perform pg_temp.act_as('99000000-0000-4000-8000-000000000012');
+  v_structure := public.get_organizational_structure()::text;
+  perform pg_temp.as_owner();
+  assert v_structure like '%99000000-0000-4000-8000-000000000013%', 'B doesn''t see its reviewer who activated';
+  assert not exists (select 1 from public.profiles p where p.organization_id = i.a_org
+    and strpos(v_structure, p.id::text) > 0), 'B sees one of A''s people';
 end;
 $$;
 

@@ -11,7 +11,7 @@ import { getDashboardStats } from '../data/mock/dashboard'
 import type { ActivityKind } from '../data/mock/types'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { recentActivity } from '../lib/activity'
-import { members } from '../lib/departmentAdmin'
+import { activatedMembers } from '../lib/departmentAdmin'
 import { formatRelativeTime } from '../lib/format'
 import { hasAnyPermission } from '../lib/permissions'
 import { useActiveDepartment } from '../state/activeDepartmentContext'
@@ -53,7 +53,7 @@ export function DashboardPage() {
   const { homeDepartment } = useActiveDepartment()
   const { sops } = useSops()
   const { users } = useUsers()
-  const dashboardStats = getDashboardStats(requests, homeDepartment, sops, members(homeDepartment.id, users).length)
+  const dashboardStats = getDashboardStats(requests, homeDepartment, sops, activatedMembers(homeDepartment.id, users).length)
   // The user's last 3 actions (SOPs, reviews, requests), from the SOP timelines and their requests.
   const activity = useMemo(() => recentActivity(user.id, sops, requests, content.recentActivity.messages), [user.id, sops, requests, content])
   // When the page opened: "2 hours ago" is measured from it.

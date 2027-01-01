@@ -75,6 +75,20 @@ describe('with the admin management snapshot', () => {
     for (const text of ['Lead Pharmacist', 'Trainer', 'Positions', 'Edit positions', 'Position required', 'Positions saved']) expect(page).not.toContain(text)
   })
 
+  it('lists only users who have activated their account, as the Organizational Structure page', () => {
+    users.value = [
+      member, // no invitation record: counts as activated
+      { ...member, id: 'u2', name: 'Pending Person', email: 'pending@example.com', invitation: 'pending' }, // sent or expired
+      { ...member, id: 'u3', name: 'Cancelled Person', email: 'cancelled@example.com', invitation: 'cancelled' },
+    ]
+    management.value = { data: snapshot(), refresh: vi.fn() }
+    const page = render()
+    users.value = [member]
+    expect(page).toContain('Users (1)')
+    expect(page).toContain('href="/admin/users/u1"')
+    for (const text of ['Pending Person', 'Cancelled Person', '/admin/users/u2', '/admin/users/u3']) expect(page).not.toContain(text)
+  })
+
   it('puts a small copy icon right beside each user’s email', () => {
     management.value = { data: snapshot(), refresh: vi.fn() }
     const page = render()

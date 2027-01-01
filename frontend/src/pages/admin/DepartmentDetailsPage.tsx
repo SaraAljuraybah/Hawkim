@@ -10,7 +10,7 @@ import { organizationAdminEn as orgText } from '../../content/organizationAdmin.
 import type { Department, User } from '../../data/mock/types'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useOrganizationManagement } from '../../hooks/useOrganizationManagement'
-import { members } from '../../lib/departmentAdmin'
+import { activatedMembers } from '../../lib/departmentAdmin'
 import { adminDepartmentEditPath, adminUserPath } from '../../lib/routes'
 import { useDepartments } from '../../state/departmentsContext'
 import { useUsers } from '../../state/usersContext'
@@ -107,7 +107,7 @@ function DepartmentPanels({ department }: { department: Department }) {
   const location = useLocation()
 
   const [notice] = useState(() => (location.state as DepartmentDetailsLocationState | null)?.notice)
-  const departmentUsers = members(department.id, users)
+  const departmentUsers = activatedMembers(department.id, users)
   const usersTitle = text.titleWithCount.replace('{title}', text.users.title).replace('{count}', String(departmentUsers.length))
 
   return (
