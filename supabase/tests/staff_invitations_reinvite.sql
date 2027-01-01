@@ -54,6 +54,10 @@ from generate_series(1, 5) n;
 insert into public.user_roles (user_id, role)
 select ('9e200000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, case when n = 1 then 'admin' else 'author' end::public.app_role
 from generate_series(1, 5) n;
+-- Add Admin is the Super Admin's only (20270101130000): admin 1 is MedCare's Super Admin here, so the Add Admin
+-- email check below still runs (only_super_admin_manages_admins.sql covers a regular Admin being refused).
+update public.organizations set super_admin_id = '9e200000-0000-4000-8000-000000000001'
+where id = (select p.organization_id from public.profiles p where p.id = '9e200000-0000-4000-8000-000000000001');
 insert into public.organizations (id, name) values ('9e200000-0000-4000-8000-0000000000aa', 'RI Other');
 insert into public.divisions (id, name, organization_id) values ('ri-other-department-division', 'Other Division', '9e200000-0000-4000-8000-0000000000aa');
 insert into public.departments (id, name, initials, organization_id, division_id)

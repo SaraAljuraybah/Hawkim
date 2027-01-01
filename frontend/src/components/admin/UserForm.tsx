@@ -52,6 +52,8 @@ interface UserFormProps {
   text?: UserFormText
   /** The permissions offered; none hides the choice (Admins: always the Admin permission). Default: Staff's. */
   permissionOptions?: Permission[]
+  /** Makes the email read-only (shown, never edited or sent as a change). Edit Admin: no Admin's email is changed. */
+  emailReadOnly?: boolean
 }
 
 /**
@@ -62,7 +64,7 @@ interface UserFormProps {
  * are optional. Division comes first: the department list waits for it, and when "No Division" is the
  * only choice it is chosen from the start.
  */
-export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, onEdit, onSubmit, unsavedChanges, text, permissionOptions = STAFF_PERMISSIONS }: UserFormProps) {
+export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, onEdit, onSubmit, unsavedChanges, text, permissionOptions = STAFF_PERMISSIONS, emailReadOnly = false }: UserFormProps) {
   const content = adminEn.addUser
   const fieldText = text ?? content
   const { activeDepartments, activeDivisions } = useDepartments()
@@ -109,7 +111,8 @@ export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, 
       const problem = problems[field]
       return problem && messages[problem]
     }
-    return Object.fromEntries(FIELDS.map((field) => [field, errorOf(field)]))
+    // A read-only email is not the form's to check (it is never changed).
+    return Object.fromEntries(FIELDS.map((field) => [field, field === 'email' && emailReadOnly ? undefined : errorOf(field)]))
   }
 
   function change(next: NewUser) {
@@ -161,22 +164,36 @@ export function UserForm({ initial, otherUsers, submitLabel, busyLabel, notice, 
         onChange={(event) => change({ ...values, name: event.target.value })}
         onBlur={() => blur('name')}
       />
-      <TextField
-        ref={emailRef}
-        name="email"
-        type="email"
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        label={fieldText.email.label}
-        required
-        requiredMark
-        value={values.email}
-        error={errors.email}
-        onChange={(event) => change({ ...values, email: event.target.value })}
-        onBlur={() => blur('email')}
-        className="mt-5"
-      />
+      {emailReadOnly ? (
+        // Read-only (announced as such, and still focusable and selectable), in the style of Upload SOP's Department.
+        <TextField
+          ref={emailRef}
+          name="email"
+          type="email"
+          label={fieldText.email.label}
+          requiredMark
+          readOnly
+          value={values.email}
+          className="mt-5 [&_input]:cursor-default [&_input]:border-beige [&_input]:bg-beige/50"
+        />
+      ) : (
+        <TextField
+          ref={emailRef}
+          name="email"
+          type="email"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          label={fieldText.email.label}
+          required
+          requiredMark
+          value={values.email}
+          error={errors.email}
+          onChange={(event) => change({ ...values, email: event.target.value })}
+          onBlur={() => blur('email')}
+          className="mt-5"
+        />
+      )}
       {/* "+9665" before the field and the 8 digits in it; values.phone keeps "+9665" and the digits */}
       <PhoneField
         ref={phoneRef}

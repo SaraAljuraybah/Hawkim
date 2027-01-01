@@ -71,9 +71,22 @@ export function localPeople({ url, anonKey, service, options, run, prefix, conta
     return client
   }
 
-  /** The Admin who adds everyone else: { id, email, password, client }. */
+  /**
+   * The Admin who adds everyone else: { id, email, password, client }. The first organization's Super Admin, since
+   * only the Super Admin adds Admins (20270101130000); with none assigned, this Admin is made the Super Admin.
+   */
   async function firstAdmin() {
     if (admin) return admin
+    const chosen = await pickFirstAdmin()
+    await ownerValue(container, `
+      select public.assign_initial_super_admin(o.id, '${chosen.id}')
+      from (select o.id, o.super_admin_id from public.organizations o order by o.created_at, o.id limit 1) o
+      where o.super_admin_id is null;`)
+    admin = chosen
+    return admin
+  }
+
+  async function pickFirstAdmin() {
     const password = `E2e-${randomUUID()}`
     const existing = await ownerValue(container, `
       select p.id || ' ' || p.email from public.profiles p
@@ -84,8 +97,7 @@ export function localPeople({ url, anonKey, service, options, run, prefix, conta
     if (existing) {
       const [id, email] = existing.split(' ')
       await ok(service.auth.admin.updateUserById(id, { password }), 'set the first Admin\'s password')
-      admin = { id, email, password, client: await signIn(email, password, 'first Admin') }
-      return admin
+      return { id, email, password, client: await signIn(email, password, 'first Admin') }
     }
     // A new local database has no MedCare Admin (the seed makes profiles only for existing sign-in
     // accounts), and Request Hawkim now creates a NEW organization (20261117130000): the first MedCare Admin
@@ -99,8 +111,7 @@ export function localPeople({ url, anonKey, service, options, run, prefix, conta
       from public.organizations o order by o.created_at, o.id limit 1;
       insert into public.user_roles (user_id, role) values ('${user.id}', 'admin');
       commit;`)
-    admin = { id: user.id, email, password, client: await signIn(email, password, 'first Admin') }
-    return admin
+    return { id: user.id, email, password, client: await signIn(email, password, 'first Admin') }
   }
 
   /**

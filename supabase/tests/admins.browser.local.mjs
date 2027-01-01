@@ -220,19 +220,29 @@ await check('Add Admin refuses an email that is taken, without adding anyone', a
 })
 
 // ---------- 4. Edit Admin ----------
-await check('Edit Admin saves name and email (with the sign-in account) and keeps the role', async () => {
+await check('Edit Admin saves the name, shows the email read-only, and keeps the role', async () => {
   await sa.goto(`${APP}/admin/admins/${added.id}/edit`, { waitUntil: 'networkidle2' })
+  // No Admin's email is changed (20270101130000): read-only for the Super Admin too.
+  const email = await sa.$eval('input[name="email"]', (input) => ({ readOnly: input.readOnly, value: input.value }))
+  assert(email.readOnly && email.value === added.email, `email field ${JSON.stringify(email)}`)
   await fill(sa, 'name', `Admins renamed ${run}`)
-  await fill(sa, 'email', `ad-renamed-${run}@test.invalid`)
   await clickText(sa, 'Save Changes', 'button')
   await waitText(sa, 'Changes saved.', 30000)
   const saved = await profile(added.id)
-  assert(saved.full_name === `Admins renamed ${run}` && saved.email === `ad-renamed-${run}@test.invalid`, JSON.stringify(saved))
-  const { user } = await ok(service.auth.admin.getUserById(added.id), 'read account')
-  assert(user.email === `ad-renamed-${run}@test.invalid`, `sign-in email ${user.email}`)
+  assert(saved.full_name === `Admins renamed ${run}` && saved.email === added.email, JSON.stringify(saved))
   assert(saved.user_roles.map((r) => r.role).join() === 'admin', 'role changed')
-  added.email = `ad-renamed-${run}@test.invalid`
   added.name = `Admins renamed ${run}`
+})
+await check("no one changes an Admin's email through the API, the Super Admin included", async () => {
+  const saApi = await apiAs(superAdmin.email)
+  for (const target of [added, superAdmin]) {
+    const refused = await saApi.rpc('set_user_email', { p_user_id: target.id, p_email: `ad-new-${run}@test.invalid`, p_apply: false })
+    assert(refused.error?.code === '42501' && refused.error?.hint === 'admin-email-locked', `expected 42501/admin-email-locked, got ${JSON.stringify(refused.error)}`)
+    const viaFunction = await saApi.functions.invoke('update-user-email', { body: { userId: target.id, email: `ad-new-${run}@test.invalid` } })
+    assert(viaFunction.error?.context?.status === 403, `update-user-email: ${viaFunction.error?.context?.status}`)
+    const { user } = await ok(service.auth.admin.getUserById(target.id), 'read account')
+    assert(user.email === target.email, `the sign-in email changed: ${user.email}`)
+  }
 })
 await check('leaving Edit Admin with unsaved changes asks first', async () => {
   await fill(sa, 'phone', '12349999')
@@ -262,24 +272,38 @@ await check('a regular Admin cannot delete, transfer, edit the Super Admin or ma
   assert(user.email === superAdmin.email, 'the Super Admin sign-in email changed')
   assert((await profile(superAdmin.id)).full_name === superAdmin.name, 'the Super Admin was renamed')
   assert(superAdminId() === superAdmin.id, 'the Super Admin moved')
-  // …while ordinary admin work still succeeds.
-  await ok(regularApi.rpc('update_admin', { p_user_id: regular.id, p_full_name: regular.name, p_phone: '+966500000002' }), 'edit a regular Admin')
+  // Only the Super Admin edits other Admins (20270101130000)…
+  const other = await regularApi.rpc('update_admin', { p_user_id: regular.id, p_full_name: 'Renamed', p_phone: '+966500000002' })
+  assert(other.error?.code === '42501' && other.error?.hint === 'super-admin-required', `expected 42501/super-admin-required, got ${JSON.stringify(other.error)}`)
+  assert((await profile(regular.id)).full_name === regular.name, 'another regular Admin was renamed')
+  // …their own account included.
+  const own = await regularApi.rpc('update_admin', { p_user_id: added.id, p_full_name: 'Renamed', p_phone: '+966500000003' })
+  assert(own.error?.code === '42501' && own.error?.hint === 'super-admin-required', `expected 42501/super-admin-required, got ${JSON.stringify(own.error)}`)
+  assert((await profile(added.id)).full_name === added.name, 'a regular Admin renamed themselves')
 })
 
 // ---------- 6. Regular Admin in the UI ----------
 const ra = await signIn(added.email)
-await check('a regular Admin sees no Delete, and no Edit on the Super Admin', async () => {
+await check('a regular Admin sees no Add Admin, no Delete, and no Edit on any Admin', async () => {
   await ra.goto(`${APP}/admin/admins`, { waitUntil: 'networkidle2' })
   await waitText(ra, superAdmin.name)
   assert(!(await ra.evaluate(() => !!document.querySelector('[aria-label^="Delete "]'))), 'a Delete control')
   assert(!(await hasButton(ra, `Edit ${superAdmin.name}`)), 'Edit on the Super Admin')
-  assert(await hasButton(ra, `Edit ${regular.name}`), 'no Edit on a regular Admin')
+  assert(!(await hasButton(ra, `Edit ${regular.name}`)), 'Edit on another regular Admin')
+  assert(!(await hasButton(ra, `Edit ${added.name}`)), 'Edit on their own account')
+  assert(!(await ra.evaluate(() => !!document.querySelector('a[href$="/admin/admins/new"]'))), 'an Add Admin link')
   await roleLabelsAre(ra, 'Admin')
 })
-await check("a regular Admin gets an explanation instead of the Super Admin's Edit form", async () => {
-  await ra.goto(`${APP}/admin/admins/${superAdmin.id}/edit`, { waitUntil: 'networkidle2' })
-  await waitText(ra, 'Only the Super Admin can edit')
-  assert(!(await ra.$('form')), 'form shown')
+await check('a regular Admin opening Edit Admin or Add Admin is sent back with a notice', async () => {
+  for (const id of [superAdmin.id, regular.id, added.id]) {
+    await ra.goto(`${APP}/admin/admins/${id}/edit`, { waitUntil: 'networkidle2' })
+    await waitText(ra, 'Only the Super Admin can edit Admins.')
+    assert(await pathname(ra) === `/admin/admins/${id}`, `not on the Admin's page: ${await pathname(ra)}`)
+    assert(!(await ra.$('form')), 'form shown')
+  }
+  await ra.goto(`${APP}/admin/admins/new`, { waitUntil: 'networkidle2' })
+  await waitText(ra, 'Only the Super Admin can add Admins.')
+  assert(await pathname(ra) === '/admin/admins', `not on the Admins list: ${await pathname(ra)}`)
   await ra.goto(`${APP}/admin/admins/${regular.id}`, { waitUntil: 'networkidle2' })
   await waitText(ra, regular.name)
   assert(!(await hasButton(ra, 'Make Super Admin')), 'Make Super Admin shown')

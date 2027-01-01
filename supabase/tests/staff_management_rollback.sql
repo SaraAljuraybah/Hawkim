@@ -64,7 +64,7 @@ declare
   admin uuid := gen_random_uuid(); author uuid := gen_random_uuid(); coauthor uuid := gen_random_uuid();
   reviewer uuid := gen_random_uuid(); approver uuid := gen_random_uuid(); multi uuid := gen_random_uuid();
   done uuid := gen_random_uuid(); idle uuid := gen_random_uuid(); sysadmin uuid := gen_random_uuid();
-  s1 uuid; s2 uuid; s3 uuid; s4 uuid; v_round uuid; v_detail text; v_saved jsonb;
+  s1 uuid; s2 uuid; s3 uuid; s4 uuid; v_round uuid; v_detail text; v_saved jsonb; v_chief uuid;
 begin
   assert quality is not null, 'No Quality department';
   insert into public.departments(id, name, initials, division_id) values ('zz-test-a', 'ZZ Test A', 'QZX', 'rnd'), ('zz-test-b', 'ZZ Test B', 'QZY', 'rnd');
@@ -136,11 +136,20 @@ begin
 
   -- System Admin: created without a department or position; editing keeps it that way; staff still need both.
   insert into auth.users(id, email, aud, role) values (sysadmin, 'zz-sysadmin-' || sysadmin || '@example.invalid', 'authenticated', 'authenticated');
-  perform pg_temp.act_as(admin);
+  -- Adding and editing another Admin is the Super Admin's only (20270101130000): the organization's Super Admin does
+  -- it (on a database without one, this test's admin becomes it, inside this transaction only).
+  perform pg_temp.as_owner();
+  v_chief := public.super_admin_of((select p.organization_id from public.profiles p where p.id = admin));
+  if v_chief is null then
+    update public.organizations set super_admin_id = admin where id = (select p.organization_id from public.profiles p where p.id = admin);
+    v_chief := admin;
+  end if;
+  perform pg_temp.act_as(v_chief);
   v_saved := public.add_user(sysadmin, 'zz-sysadmin-' || sysadmin || '@example.invalid', 'ZZ System Admin', '+966511111111', null, null, '{admin}');
   assert v_saved->>'departmentId' is null and v_saved->>'position' is null, 'System Admin got fields: ' || v_saved::text;
   v_saved := public.save_user(sysadmin, 'ZZ System Admin 2', '+966522222222', 'Ignored', 'zz-test-a', '{admin}', null, '{admin}');
   assert v_saved->>'departmentId' is null and v_saved->>'name' = 'ZZ System Admin 2', 'System Admin edit: ' || v_saved::text;
+  perform pg_temp.act_as(admin);
   perform pg_temp.expect_error($q$select public.check_new_user('zz-x@example.invalid', 'X', '+966512345678', 'P', null, '{author}')$q$, '23514', 'invalid');
   perform pg_temp.expect_error($q$select public.check_new_user('zz-x@example.invalid', 'X', '+966512345678', ' ', 'zz-test-a', '{author}')$q$, '23514', 'invalid');
   perform pg_temp.expect_error($q$select public.check_new_user('zz-x@example.invalid', 'X', '0512345678', 'P', 'zz-test-a', '{author}')$q$, '23514', 'invalid');

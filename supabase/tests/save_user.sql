@@ -86,6 +86,10 @@ insert into public.user_roles (user_id, role) values
   ('97000000-0000-4000-8000-000000000003', 'admin'), ('97000000-0000-4000-8000-000000000004', 'author'),
   ('97000000-0000-4000-8000-000000000005', 'reviewer'), ('97000000-0000-4000-8000-000000000008', 'approver');
 update auth.users set banned_until = now() + interval '1 day' where id = '97000000-0000-4000-8000-000000000003';
+-- Another Admin's account is changed by the Super Admin only (20270101130000): admin 1 is the Super Admin here, so
+-- the Admin rules below are reached (only_super_admin_manages_admins.sql covers a regular Admin being refused).
+update public.organizations set super_admin_id = '97000000-0000-4000-8000-000000000001'
+where id = (select p.organization_id from public.profiles p where p.id = '97000000-0000-4000-8000-000000000001');
 update public.profiles set deleted_at = now() where id = '97000000-0000-4000-8000-000000000007';
 update public.departments set removed_at = now() where id = 'su-gone';
 
@@ -324,6 +328,8 @@ begin
   -- Replaced inside this transaction only, to reach the rule directly.
   delete from public.user_roles where role = 'admin' and user_id <> admin1;
   execute 'create or replace function public.can_manage_organization() returns boolean language sql stable security definer set search_path = '''' as $f$ select true $f$';
+  -- And past "another Admin's account is the Super Admin's only" (20270101130000), the same way.
+  execute 'create or replace function public.is_super_admin() returns boolean language sql stable security definer set search_path = '''' as $f$ select true $f$';
   perform pg_temp.act_as(author);
   perform pg_temp.expect_error(pg_temp.call(admin1, 'su-home', '{}', 'su-home', '{admin}'), '23514', 'last-admin');
   perform pg_temp.as_owner();

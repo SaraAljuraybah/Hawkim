@@ -135,13 +135,21 @@ begin
   v_saved := public.add_user(a1, 'sa-2@test.invalid', 'Admin Two', '+966512345602', null, null, array['admin']);
   assert v_saved->'permissions' = '["admin"]'::jsonb, 'Super Admin adds a regular Admin';
   perform public.add_user(st, 'sa-4@test.invalid', 'Staff Four', '+966512345604', 'Officer', 'sa-home', array['author']);
+  -- Only the Super Admin adds Admins (20270101130000): a regular Admin is refused, first, changing nothing.
   perform pg_temp.act_as(a1);
+  perform pg_temp.expect_error(format('select public.add_user(%L, %L, %L, %L, null, null, array[''admin''])',
+    a2, 'sa-3@test.invalid', 'Admin Three', '+966512345603'), '42501', 'super-admin-required');
+  perform pg_temp.expect_error($q$select public.check_new_user('sa-3@test.invalid', 'Admin Three', '+966512345603', null, null, array['admin'])$q$,
+    '42501', 'super-admin-required');
+  perform pg_temp.as_owner();
+  assert not exists (select 1 from public.profiles where id = a2), 'A refused Add Admin adds nothing';
+  perform pg_temp.act_as(sa);
   perform public.add_user(a2, 'sa-3@test.invalid', 'Admin Three', '+966512345603', null, null, array['admin']);
   perform public.add_user(banned, 'sa-5@test.invalid', 'Admin Five', '+966512345605', null, null, array['admin']);
   assert public.get_super_admin_id() = sa, 'Adding Admins never moves the Super Admin';
   perform pg_temp.as_owner();
   assert (select count(*) from public.organizations o join public.profiles p on p.id = o.super_admin_id where p.organization_id = org1) = 1;
-  perform pg_temp.act_as(a1);
+  perform pg_temp.act_as(sa);
   -- A duplicate is refused (retrying uses the same account; it never makes a second profile).
   perform pg_temp.expect_error(format('select public.add_user(%L, %L, %L, %L, null, null, array[''admin''])',
     a2, 'sa-3@test.invalid', 'Admin Three', '+966512345603'), '23514', 'email-taken');
@@ -165,22 +173,28 @@ begin
   perform pg_temp.expect_error(format('update public.profiles set full_name = ''X'' where id = %L', a1), '42501');
 
   -- ---------- 5. Edit Admin ----------
+  -- Only the Super Admin edits Admins (20270101130000): a regular Admin not even themselves.
   perform pg_temp.act_as(a1);
+  perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', a2, 'Admin Three Renamed', '+966512345613'), '42501', 'super-admin-required');
+  perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', a1, 'Admin Two', '+966512345612'), '42501', 'super-admin-required');
+  perform pg_temp.act_as(sa);
   v_saved := public.update_admin(a2, 'Admin Three Renamed', '+966512345613');
-  assert v_saved->>'initials' = 'AR' and v_saved->>'phone' = '+966512345613', 'A regular Admin edits a regular Admin';
-  perform public.update_admin(a1, 'Admin Two', '+966512345612');
+  assert v_saved->>'initials' = 'AR' and v_saved->>'phone' = '+966512345613', 'The Super Admin edits a regular Admin';
+  perform pg_temp.act_as(a1);
   perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', sa, 'Hijacked', '+966512345699'), '42501', 'super-admin-protected');
   -- …nor through the Staff save or the email change (refused already in update-user-email's dry run).
-  -- (The Super Admin has no department since 20261112140000: the expected one is null.)
+  -- (The Super Admin has no department since 20261112140000: the expected one is null.) Since 20270101130000 the
+  -- Staff save refuses any other Admin's account first (super-admin-required).
   perform pg_temp.expect_error(format('select public.save_user(%L, %L, %L, null, null, array[''admin''], null, array[''admin''])',
-    sa, 'Hijacked', '+966512345699'), '42501', 'super-admin-protected');
+    sa, 'Hijacked', '+966512345699'), '42501', 'super-admin-required');
   perform pg_temp.expect_error(format('select public.set_user_email(%L, %L, false)', sa, 'evil@test.invalid'), '42501', 'super-admin-protected');
   perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', st, 'Staff', '+966512345604'), 'P0002');
+  perform pg_temp.act_as(sa);
   perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', a2, '  ', '+966512345604'), '23514', 'invalid');
   perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', a2, 'Name', '0512345604'), '23514', 'invalid');
-  perform pg_temp.act_as(sa);
   perform public.update_admin(sa, 'Applicant One', '+966512345611');
-  assert public.set_user_email(sa, 'sa-1@test.invalid', false) is null, 'The Super Admin may change their own email';
+  -- No Admin's email is changed, the Super Admin's own included (20270101130000).
+  perform pg_temp.expect_error(format('select public.set_user_email(%L, %L, false)', sa, 'sa-1@test.invalid'), '42501', 'admin-email-locked');
   perform public.update_admin(a1, 'Admin Two', '+966512345602');
   perform pg_temp.act_as(st);
   perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', a1, 'X', '+966512345602'), '42501');
@@ -240,15 +254,18 @@ begin
   perform pg_temp.expect_error(format('select public.transfer_super_admin(%L)', a1), '42501', 'super-admin-required');
   perform pg_temp.expect_error(format('select public.delete_admin(%L)', a1), '42501', 'super-admin-required');
   perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', a1, 'X', '+966512345602'), '42501', 'super-admin-protected');
-  -- …and keeps every regular Admin permission.
+  -- …and keeps every regular Admin permission: the organization; not Add Admin or Edit Admin, their own account
+  -- included (20270101130000).
   assert public.can_manage_organization(), 'The former Super Admin is still an Admin';
-  perform public.update_admin(sa, 'Applicant One', '+966512345601');
-  perform public.add_user(a3, 'sa-7@test.invalid', 'Admin Seven', '+966512345607', null, null, array['admin']);
+  perform pg_temp.expect_error(format('select public.update_admin(%L, %L, %L)', sa, 'Applicant One', '+966512345601'), '42501', 'super-admin-required');
+  perform pg_temp.expect_error(format('select public.add_user(%L, %L, %L, %L, null, null, array[''admin''])',
+    a3, 'sa-7@test.invalid', 'Admin Seven', '+966512345607'), '42501', 'super-admin-required');
   perform public.save_division(null, 'SA Division ' || gen_random_uuid(), 'About', 'sa-division-1@hawkim.test');
 
-  -- The new Super Admin has them, and may now delete the former one.
+  -- The new Super Admin has them (Add Admin too), and may now delete the former one.
   perform pg_temp.act_as(a1);
   assert public.is_super_admin();
+  perform public.add_user(a3, 'sa-7@test.invalid', 'Admin Seven', '+966512345607', null, null, array['admin']);
   perform pg_temp.expect_error(format('select public.delete_admin(%L)', a1), '23514', 'super-admin-protected');
   perform public.delete_admin(sa);
   perform pg_temp.as_owner();

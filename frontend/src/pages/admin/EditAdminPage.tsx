@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CircleCheck, Info, LoaderCircle } from 'lucide-react'
 import { AdminRoleBadge } from '../../components/admin/AdminRoleBadge'
 import { MakeSuperAdminButton } from '../../components/admin/MakeSuperAdminButton'
@@ -13,21 +13,22 @@ import type { User } from '../../data/mock/types'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useSuperAdmin } from '../../hooks/useSuperAdmin'
 import { adminRole, canEditAdmin, canMakeSuperAdmin } from '../../lib/adminAccess'
-import { ADMIN_ADMINS_PATH } from '../../lib/routes'
+import { ADMIN_ADMINS_PATH, adminAdminPath } from '../../lib/routes'
 import { isSystemAdmin, type NewUser } from '../../lib/userAdmin'
 import { AdminActionError } from '../../services/admins'
-import { ChangeEmailError } from '../../services/people'
 import { useCurrentUser } from '../../state/sessionContext'
 import { useUsers } from '../../state/usersContext'
 import { NotFoundPage } from '../NotFoundPage'
+import type { AdminDetailsLocationState } from './AdminDetailsPage'
 
 /**
  * Edit Admin ("/admin/admins/:id/edit"): full name, email and phone, in the same order as the
- * administrator's page. The form never changes the permission. The Super Admin also gets Make Super
- * Admin here (on a regular Admin), which transfers the Super Admin permission after confirming. A regular
- * Admin opening the Super Admin's Edit page gets an explanation instead of the form (the server refuses
- * it as well). A new email also changes the sign-in account. Back and Cancel return to the Admins list
- * (wherever Edit was opened from); leaving with unsaved changes asks first.
+ * administrator's page. Only the Super Admin edits Admins (their own account included): anyone else,
+ * even on their own account, is sent to the Admin's page with a notice (the server refuses it as well).
+ * The email is read-only for everyone: no Admin's email is changed. The form never changes the
+ * permission. The Super Admin also gets Make Super Admin here (on a regular Admin), which transfers the
+ * Super Admin permission after confirming. Back and Cancel return to the Admins list (wherever Edit was
+ * opened from); leaving with unsaved changes asks first.
  */
 export function EditAdminPage() {
   const { id } = useParams()
@@ -59,6 +60,12 @@ function EditAdmin({ id }: { id: string | undefined }) {
 
   const superAdminId = superAdmin.superAdminId
   const allowed = superAdmin.status === 'ready' && canEditAdmin(viewer.id, admin.id, superAdminId)
+  // Not the Super Admin (or no longer): to the Admin's page, which says why. A transfer made here keeps the page
+  // (transferNotice): the former Super Admin then sees the explanation below.
+  if (superAdmin.status === 'ready' && !allowed && !transferNotice) {
+    const state: AdminDetailsLocationState = { notAllowed: content.readOnly }
+    return <Navigate to={adminAdminPath(admin.id)} replace state={state} />
+  }
   // Only the current Super Admin, on a regular Admin (the server checks again when confirming).
   const mayTransfer = superAdmin.status === 'ready' && canMakeSuperAdmin(viewer.id, admin.id, superAdminId)
 
@@ -144,15 +151,10 @@ function EditAdminForm({ admin }: { admin: User }) {
 
   async function save(next: NewUser) {
     try {
-      await updateAdmin(admin.id, { name: next.name, email: next.email, phone: next.phone })
+      // Name and phone only: the email is read-only (no Admin's email is changed).
+      await updateAdmin(admin.id, { name: next.name, phone: next.phone })
     } catch (error) {
-      if (error instanceof ChangeEmailError) {
-        // The other changes are saved: the form starts again from them, with the email as it was.
-        setSavedCount((count) => count + 1)
-        refuse(content.emailNotSaved, [content.emailFailures[error.reason]])
-      } else {
-        refuse(content.notSaved, [content.failures[error instanceof AdminActionError ? error.reason : 'failed']])
-      }
+      refuse(content.notSaved, [content.failures[error instanceof AdminActionError ? error.reason : 'failed']])
       return
     }
     flushSync(() => {
@@ -184,6 +186,7 @@ function EditAdminForm({ admin }: { admin: User }) {
         // Cancel goes to the Admins list, like Back.
         text={{ ...adminsEn.form, back: { ...adminsEn.form.back, href: ADMIN_ADMINS_PATH } }}
         permissionOptions={[]}
+        emailReadOnly
         submitLabel={content.submit}
         busyLabel={content.saving}
         notice={refused && <RefusedBox ref={refusedRef} title={refused.title} messages={refused.reasons} />}

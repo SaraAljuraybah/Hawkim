@@ -20,10 +20,14 @@ import { useUsers } from '../../state/usersContext'
 import { NotFoundPage } from '../NotFoundPage'
 import type { AdminAdminsLocationState } from './AdminAdminsPage'
 
-/** Set by Add Admin, to say the Admin was added and whether their invitation went out. */
+/**
+ * Set by Add Admin, to say the Admin was added and whether their invitation went out; and by Edit Admin, when the
+ * viewer may not edit Admins (`notAllowed`: why).
+ */
 export interface AdminDetailsLocationState {
   added?: boolean
   invitationFailed?: boolean
+  notAllowed?: string
 }
 
 /**
@@ -80,6 +84,7 @@ function AdminPanels({ admin, superAdmin }: { admin: User; superAdmin: SuperAdmi
 
   const [added, setAdded] = useState(() => !!arrived?.added)
   const [invitationFailed] = useState(() => !!arrived?.invitationFailed)
+  const [notAllowed, setNotAllowed] = useState(() => arrived?.notAllowed ?? '')
   const [refused, setRefused] = useState<{ title: string; reasons: string[] }>()
   const [reactivatedNotice, setReactivatedNotice] = useState('')
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -99,6 +104,7 @@ function AdminPanels({ admin, superAdmin }: { admin: User; superAdmin: SuperAdmi
 
   function refuse(title: string, reasons: string[]) {
     setAdded(false)
+    setNotAllowed('')
     setReactivatedNotice('')
     flushSync(() => setRefused({ title, reasons }))
     refusedRef.current?.focus()
@@ -114,6 +120,7 @@ function AdminPanels({ admin, superAdmin }: { admin: User; superAdmin: SuperAdmi
   // They stay on this page, now an active Admin's (as Reactivate Staff on a staff member's page).
   function reactivatedHere(message: string) {
     setAdded(false)
+    setNotAllowed('')
     setRefused(undefined)
     flushSync(() => setReactivatedNotice(message))
     reactivatedRef.current?.focus()
@@ -156,6 +163,12 @@ function AdminPanels({ admin, superAdmin }: { admin: User; superAdmin: SuperAdmi
       </div>
 
       <div role="status" ref={noticeRef} tabIndex={-1} className="rounded-lg focus:outline-none">
+        {notAllowed && (
+          <p className="mt-6 flex items-center gap-2 rounded-lg border border-status-pending-fg/25 bg-status-pending-bg px-4 py-3 text-sm font-medium text-status-pending-fg">
+            <CircleAlert aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+            {notAllowed}
+          </p>
+        )}
         {added && invitationFailed && (
           <p className="mt-6 flex items-center gap-2 rounded-lg border border-status-pending-fg/25 bg-status-pending-bg px-4 py-3 text-sm font-medium text-status-pending-fg">
             <CircleAlert aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />

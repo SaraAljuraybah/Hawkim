@@ -4,13 +4,16 @@ import { isSystemAdmin } from './userAdmin'
 
 /*
  * Who may do what on Manage Organization → Admins. These only decide what the pages show; the
- * database refuses the same things on its own (supabase/migrations/20261111120000_super_admin.sql),
+ * database refuses the same things on its own (supabase/migrations/20261111120000_super_admin.sql and
+ * 20270101130000_only_super_admin_manages_admins.sql),
  * reading who the Super Admin is at that moment.
  *
  * | Action                        | Super Admin | Admin |
  * | View Admins                   | yes         | yes   |
- * | Add / Edit a regular Admin    | yes         | yes   |
+ * | Add an Admin                  | yes         | no    |
+ * | Edit a regular Admin          | yes         | no    |
  * | Edit the Super Admin          | themselves  | no    |
+ * | Change an Admin's email       | no          | no    |
  * | Delete a regular Admin        | yes         | no    |
  * | Reactivate a deleted Admin    | yes         | no    |
  * | Make Super Admin (transfer)   | yes         | no    |
@@ -60,9 +63,17 @@ export function adminRole(userId: string, superAdminId: string | null): AdminRol
   return userId === superAdminId ? 'superAdmin' : 'admin'
 }
 
-/** Anyone may edit a regular Admin (themselves included); only the Super Admin edits the Super Admin. */
-export function canEditAdmin(viewerId: string, targetId: string, superAdminId: string | null): boolean {
-  return targetId !== superAdminId || viewerId === superAdminId
+/** Only the Super Admin (with no Super Admin, nobody). */
+export function canAddAdmin(viewerId: string, superAdminId: string | null): boolean {
+  return superAdminId !== null && viewerId === superAdminId
+}
+
+/**
+ * Only the Super Admin edits Admins (name and phone), their own account included; a regular Admin edits none, not even
+ * their own (their password: My Profile). No one changes an Admin's email.
+ */
+export function canEditAdmin(viewerId: string, _targetId: string, superAdminId: string | null): boolean {
+  return superAdminId !== null && viewerId === superAdminId
 }
 
 /** Only the Super Admin, and never the Super Admin's own account. */

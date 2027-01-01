@@ -219,9 +219,14 @@ begin
   perform pg_temp.act_as(admin);
   perform pg_temp.expect_error($q$select public.check_new_user('ai-4@test.invalid', 'X', '+966512345799', 'Officer', 'pharmacovigilance', array['author'])$q$,
     '23514', 'email-taken');
+  perform public.check_new_user('ai-5@test.invalid', 'X', '+966512345799', 'Officer', 'pharmacovigilance', array['author']);
+  -- Add Admin is the Super Admin's only (20270101130000): a regular Admin is refused before any email is looked up,
+  -- so the Add Admin email checks below are the Super Admin's.
+  perform pg_temp.expect_error($q$select public.check_new_user('ai-5@test.invalid', 'X', '+966512345799', null, null, array['admin'])$q$,
+    '42501', 'super-admin-required');
+  perform pg_temp.act_as(chief);
   perform pg_temp.expect_error($q$select public.check_new_user('ai-5@test.invalid', 'X', '+966512345799', null, null, array['admin'])$q$,
     '23514', 'email-taken');
-  perform public.check_new_user('ai-5@test.invalid', 'X', '+966512345799', 'Officer', 'pharmacovigilance', array['author']);
   perform pg_temp.expect_error($q$select public.check_new_user('ai-3@test.invalid', 'X', '+966512345799', null, null, array['admin'])$q$,
     '23514', 'email-taken');
   perform pg_temp.act_as(other_chief);
@@ -231,6 +236,7 @@ begin
   perform pg_temp.act_as(admin);
   perform pg_temp.expect_error(format($q$select public.add_user(%L, 'ai-4@test.invalid', 'X', '+966512345799', 'Officer', 'pharmacovigilance', array['author'])$q$, a4),
     '23514', 'email-taken');
+  perform pg_temp.act_as(chief);
   perform pg_temp.expect_error(format($q$select public.add_user(%L, 'ai-5@test.invalid', 'X', '+966512345799', null, null, array['admin'])$q$, s5),
     '23514', 'email-taken');
   -- The Super Admin, Add Admin with the cancelled Admin's email: the same account and profile, re-invited.
@@ -249,6 +255,7 @@ begin
   perform public.record_invitation_sent(a4, gen_random_uuid());
   assert pg_temp.listed() = array[a3 || ':true:false', a4 || ':false:false'], 'waiting again: ' || pg_temp.listed()::text;
   assert public.cancelled_invitation_role(a4) is null, 'no longer cancelled';
+  perform pg_temp.act_as(chief);
   perform pg_temp.expect_error($q$select public.check_new_user('ai-4@test.invalid', 'X', '+966512345799', null, null, array['admin'])$q$,
     '23514', 'email-taken');
 

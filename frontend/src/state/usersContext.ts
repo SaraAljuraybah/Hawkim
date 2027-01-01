@@ -56,8 +56,8 @@ export interface UsersStore {
 
   // Manage Organization → Admins. The server checks who may do each (services/admins.ts).
   /**
-   * Saves an administrator's name and phone, then their email (which changes their sign-in account).
-   * Rejects with an AdminActionError (nothing saved) or a ChangeEmailError (the rest was saved).
+   * Saves an administrator's name and phone (Super Admin only). An Admin's email is never changed
+   * (20270101130000). Rejects with an AdminActionError (nothing saved).
    */
   updateAdmin: (userId: string, details: AdminDetails) => Promise<void>
   /** Deletes a regular Admin (Super Admin only). Rejects with an AdminActionError. */
@@ -69,10 +69,9 @@ export interface UsersStore {
   reactivateAdmin: (userId: string) => Promise<void>
 }
 
-/** What Edit Admin saves; `phone` as typed (+9665XXXXXXXX). */
+/** What Edit Admin saves; `phone` as typed (+9665XXXXXXXX). No email: an Admin's email is never changed. */
 export interface AdminDetails {
   name: string
-  email: string
   phone: string
 }
 

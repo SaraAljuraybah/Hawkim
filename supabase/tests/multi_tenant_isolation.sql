@@ -404,6 +404,7 @@ declare
   before_a text;
   v_user uuid;
   v_structure text;
+  v_answer text;
 begin
   select * into i from iso;
   -- B (each role) sees and counts no row of A's in any table, and changes none.
@@ -530,6 +531,48 @@ begin
   assert v_structure like '%99000000-0000-4000-8000-000000000013%', 'B doesn''t see its reviewer who activated';
   assert not exists (select 1 from public.profiles p where p.organization_id = i.a_org
     and strpos(v_structure, p.id::text) > 0), 'B sees one of A''s people';
+
+  -- 20270101130000: only the Super Admin adds or edits Admins, in their own organization only, and no Admin's email
+  -- changes. B's Super Admin can't reach A's Admin by any way in (not found, as before), nor A's B's; a regular Admin
+  -- of B is refused in B (super-admin-required, their own account included) and can't reach A either. Nothing of A's
+  -- changes.
+  v_structure := (select full_name || '|' || phone || '|' || email from public.profiles where id = '99000000-0000-4000-8000-000000000001');
+  perform pg_temp.act_as('99000000-0000-4000-8000-000000000011');
+  v_answer := pg_temp.answer($q$public.update_admin('99000000-0000-4000-8000-000000000001', 'X', '+966512345699')$q$);
+  assert v_answer like 'error P0002%', 'Expected error P0002: ' || v_answer;
+  v_answer := pg_temp.answer($q$public.set_user_email('99000000-0000-4000-8000-000000000001', 'x@test.invalid', false)$q$);
+  assert v_answer like 'error P0002%', 'Expected error P0002: ' || v_answer;
+  v_answer := pg_temp.answer($q$public.save_user('99000000-0000-4000-8000-000000000001', 'X', '+966512345699', null, null, array['admin'], null, array['admin'])$q$);
+  assert v_answer like 'error P0002%', 'Expected error P0002: ' || v_answer;
+  v_answer := pg_temp.answer($q$public.update_user_details('99000000-0000-4000-8000-000000000001', 'X', '+966512345699', 'Officer')$q$);
+  assert v_answer like 'error P0002%', 'Expected error P0002: ' || v_answer;
+  perform pg_temp.act_as('99000000-0000-4000-8000-000000000001');
+  v_answer := pg_temp.answer($q$public.update_admin('99000000-0000-4000-8000-000000000011', 'X', '+966512345699')$q$);
+  assert v_answer like 'error P0002%', 'Expected error P0002: ' || v_answer;
+  perform pg_temp.as_owner();
+  insert into auth.users (id, email, aud, role) values ('99000000-0000-4000-8000-000000000015', 'iso-b-15@test.invalid', 'authenticated', 'authenticated');
+  insert into public.profiles (id, full_name, email, initials, department_id, phone, "position", organization_id)
+  values ('99000000-0000-4000-8000-000000000015', 'Iso B Admin Two', 'iso-b-15@test.invalid', 'BT', null, '+966512345615', null, i.b_org);
+  insert into public.user_roles (user_id, role) values ('99000000-0000-4000-8000-000000000015', 'admin');
+  perform pg_temp.act_as('99000000-0000-4000-8000-000000000015');
+  v_answer := pg_temp.answer($q$public.check_new_user('iso-b-16@test.invalid', 'X', '+966512345616', null, null, array['admin'])$q$);
+  assert v_answer like 'error 42501 super-admin-required%', 'Expected error 42501 super-admin-required: ' || v_answer;
+  v_answer := pg_temp.answer($q$public.update_admin('99000000-0000-4000-8000-000000000011', 'X', '+966512345699')$q$);
+  assert v_answer like 'error 42501 super-admin-protected%', 'Expected error 42501 super-admin-protected: ' || v_answer;
+  v_answer := pg_temp.answer($q$public.update_admin('99000000-0000-4000-8000-000000000001', 'X', '+966512345699')$q$);
+  assert v_answer like 'error P0002%', 'Expected error P0002: ' || v_answer;
+  v_answer := pg_temp.answer($q$public.set_user_email('99000000-0000-4000-8000-000000000001', 'x@test.invalid', false)$q$);
+  assert v_answer like 'error P0002%', 'Expected error P0002: ' || v_answer;
+  v_answer := pg_temp.answer($q$public.update_admin('99000000-0000-4000-8000-000000000015', 'Iso B Admin Two', '+966512345617')$q$);
+  assert v_answer like 'error 42501 super-admin-required%', 'Expected error 42501 super-admin-required: ' || v_answer;
+  -- B's Super Admin edits B's Admin, but not their email.
+  perform pg_temp.act_as('99000000-0000-4000-8000-000000000011');
+  perform public.update_admin('99000000-0000-4000-8000-000000000015', 'Iso B Admin Two', '+966512345617');
+  v_answer := pg_temp.answer($q$public.set_user_email('99000000-0000-4000-8000-000000000015', 'iso-b-15-new@test.invalid', false)$q$);
+  assert v_answer like 'error 42501 admin-email-locked%', 'Expected error 42501 admin-email-locked: ' || v_answer;
+  perform pg_temp.as_owner();
+  assert (select full_name || '|' || phone || '|' || email from public.profiles where id = '99000000-0000-4000-8000-000000000001') = v_structure,
+    'B changed A''s Admin';
 end;
 $$;
 

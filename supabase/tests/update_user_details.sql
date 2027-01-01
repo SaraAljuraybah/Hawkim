@@ -146,9 +146,12 @@ begin
   perform pg_temp.as_owner();
   assert (select sort_order from public.employee_positions where profile_id = target and title = 'Second') = 5, 'Position trigger ran';
 
-  -- An admin can edit their own details: no such rule exists.
+  -- An Admin's account, their own included, is edited by the Super Admin only (20270101130000); here the
+  -- organization's Super Admin is someone else (or none), so the Admin is refused.
   perform pg_temp.act_as(admin);
-  assert public.update_user_details(admin::uuid, 'Own Name', phone, 'Title 1')->>'name' = 'Own Name';
+  perform pg_temp.expect_error(format('select public.update_user_details(%L, %L, %L, %L)', admin, 'Own Name', phone, 'Title 1'), '42501');
+  perform pg_temp.as_owner();
+  assert (select full_name from public.profiles where id = admin::uuid) <> 'Own Name', 'A refused own edit changed nothing';
 end;
 $$;
 

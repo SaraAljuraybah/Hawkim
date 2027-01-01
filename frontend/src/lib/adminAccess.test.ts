@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { User } from '../data/mock/types'
-import { adminRole, administrators, canDeleteAdmin, canEditAdmin, canMakeSuperAdmin, listAdmins } from './adminAccess'
+import { adminRole, administrators, canAddAdmin, canDeleteAdmin, canEditAdmin, canMakeSuperAdmin, listAdmins } from './adminAccess'
 
 const person = (id: string, name: string, email: string, permissions: User['permissions'] = ['admin']): User =>
   ({ id, name, email, initials: name.slice(0, 2), departmentId: '', permissions })
@@ -11,8 +11,8 @@ describe('the Admins permission matrix (what the pages show)', () => {
     // viewer, target, edit, delete, make super admin
     ['Super Admin on a regular Admin', SUPER, 'b', true, true, true],
     ['Super Admin on themselves', SUPER, SUPER, true, false, false],
-    ['regular Admin on another regular Admin', 'b', 'c', true, false, false],
-    ['regular Admin on themselves', 'b', 'b', true, false, false],
+    ['regular Admin on another regular Admin', 'b', 'c', false, false, false],
+    ['regular Admin on themselves', 'b', 'b', false, false, false],
     ['regular Admin on the Super Admin', 'b', SUPER, false, false, false],
   ])('%s', (_, viewer, target, edit, del, transfer) => {
     expect(canEditAdmin(viewer, target, SUPER)).toBe(edit)
@@ -20,10 +20,17 @@ describe('the Admins permission matrix (what the pages show)', () => {
     expect(canMakeSuperAdmin(viewer, target, SUPER)).toBe(transfer)
   })
 
-  it('offers no elevated action to anyone while no Super Admin is assigned', () => {
+  it('lets only the Super Admin add Admins', () => {
+    expect(canAddAdmin(SUPER, SUPER)).toBe(true)
+    expect(canAddAdmin('b', SUPER)).toBe(false)
+  })
+
+  it('offers no elevated action to anyone while no Super Admin is assigned (not even their own account to edit)', () => {
     expect(canDeleteAdmin('a', 'b', null)).toBe(false)
     expect(canMakeSuperAdmin('a', 'b', null)).toBe(false)
-    expect(canEditAdmin('a', 'b', null)).toBe(true)
+    expect(canAddAdmin('a', null)).toBe(false)
+    expect(canEditAdmin('a', 'b', null)).toBe(false)
+    expect(canEditAdmin('a', 'a', null)).toBe(false)
   })
 
   it('moves with the role: after a transfer the former Super Admin loses it at once', () => {

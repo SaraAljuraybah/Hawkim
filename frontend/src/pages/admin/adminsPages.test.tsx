@@ -40,8 +40,8 @@ beforeEach(() => {
   ]
 })
 
-const at = (path: string) => renderToStaticMarkup(
-  <MemoryRouter initialEntries={[path]}>
+const at = (path: string, state?: unknown) => renderToStaticMarkup(
+  <MemoryRouter initialEntries={[state === undefined ? path : { pathname: path, state }]}>
     <Routes>
       <Route path="/admin/admins" element={<AdminAdminsPage />} />
       <Route path="/admin/admins/new" element={<AddAdminPage />} />
@@ -94,12 +94,13 @@ describe('the Admins list', () => {
     expect(named('Nouf Saleh')).toEqual(['View Nouf Saleh', 'Edit Nouf Saleh', 'Delete Nouf Saleh'])
     expect(named('Amal Fahad')).toEqual(['View Amal Fahad', 'Edit Amal Fahad', ''])
     expect(cells('Amal Fahad')[2]).toBe('')
-    // A regular Admin: no Edit on the Super Admin (its cell kept), and no Delete column at all.
+    // A regular Admin: Preview only (no Edit or Delete column at all).
     fixture.viewer = 'nouf'
-    expect(named('Amal Fahad')).toEqual(['View Amal Fahad', ''])
+    expect(named('Amal Fahad')).toEqual(['View Amal Fahad'])
+    expect(named('Nouf Saleh')).toEqual(['View Nouf Saleh'])
   })
 
-  it('shows the Delete column (heading, cells and its 6rem column) to the Super Admin only', () => {
+  it('shows the Edit and Delete columns (headings, cells and their 6rem columns) to the Super Admin only', () => {
     const headings = (html: string) => [...table(html).matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((match) => match[1])
     const actionCols = (html: string) => (table(html).match(/<col class="w-24"\/>/g) ?? []).length
     const superAdminView = at('/admin/admins')
@@ -107,11 +108,11 @@ describe('the Admins list', () => {
     expect(actionCols(superAdminView)).toBe(3)
     fixture.viewer = 'nouf'
     const regular = at('/admin/admins')
-    expect(headings(regular)).toEqual(['Name', 'Email', 'Phone Number', 'Permission', 'Preview', 'Edit'])
-    expect(actionCols(regular)).toBe(2)
-    // Every row has as many cells as there are headings: no empty Delete cells left behind.
+    expect(headings(regular)).toEqual(['Name', 'Email', 'Phone Number', 'Permission', 'Preview'])
+    expect(actionCols(regular)).toBe(1)
+    // Every row has as many cells as there are headings: no empty Edit or Delete cells left behind.
     for (const name of ['Amal Fahad', 'Nouf Saleh', 'Zaid Omar']) {
-      expect((row(regular, name).match(/<td /g) ?? []).length).toBe(5)
+      expect((row(regular, name).match(/<td /g) ?? []).length).toBe(4)
     }
   })
 
@@ -162,13 +163,33 @@ describe('the Admins list', () => {
     expect(labels(row(html, 'Amal Fahad'))).not.toContain('Delete Amal Fahad')
   })
 
-  it('gives a regular Admin no Delete at all, and no Edit on the Super Admin', () => {
+  it('gives a regular Admin no Edit or Delete at all, not even on their own account', () => {
     fixture.viewer = 'nouf'
     const html = at('/admin/admins')
-    expect(html).not.toMatch(/aria-label="Delete /)
+    expect(html).not.toMatch(/aria-label="(Delete|Edit) /)
     expect(labels(row(html, 'Amal Fahad'))).toEqual(['Copy Amal Fahad’s email', 'View Amal Fahad'])
-    expect(labels(row(html, 'Zaid Omar'))).toEqual(expect.arrayContaining(['View Zaid Omar', 'Edit Zaid Omar']))
-    expect(labels(row(html, 'Nouf Saleh'))).toEqual(expect.arrayContaining(['Edit Nouf Saleh']))
+    expect(labels(row(html, 'Zaid Omar'))).toEqual(['Copy Zaid Omar’s email', 'View Zaid Omar'])
+    expect(labels(row(html, 'Nouf Saleh'))).toEqual(['Copy Nouf Saleh’s email', 'View Nouf Saleh'])
+  })
+
+  it('says why, after Add Admin sent a regular Admin back', () => {
+    fixture.viewer = 'nouf'
+    const html = at('/admin/admins', { notAllowed: adminsEn.add.readOnly })
+    expect(html).toMatch(/role="status"[^>]*><p[^>]*bg-status-pending-bg[^>]*><svg[^>]*lucide-circle-alert[^>]*>.*?<\/svg>Only the Super Admin can add Admins\.<\/p>/)
+    expect(at('/admin/admins')).not.toContain(adminsEn.add.readOnly)
+  })
+
+  it('shows Add Admin to the Super Admin only', () => {
+    const addLink = /href="\/admin\/admins\/new"/
+    expect(at('/admin/admins')).toMatch(addLink)
+    fixture.viewer = 'nouf'
+    expect(at('/admin/admins')).not.toMatch(addLink)
+    // Nor to anyone while the Super Admin is loading, couldn't be read, or isn't assigned.
+    fixture.viewer = SUPER
+    for (const superAdmin of [{ status: 'loading', superAdminId: null }, { status: 'error', superAdminId: null }, { status: 'ready', superAdminId: null }] as const) {
+      fixture.superAdmin = superAdmin
+      expect(at('/admin/admins')).not.toMatch(addLink)
+    }
   })
 
   it('shows the same people and actions as cards on narrow screens', () => {
@@ -192,6 +213,8 @@ describe('the Admins list', () => {
 
   it('shows an empty state without administrators', () => {
     fixture.users = fixture.users.filter((user) => !user.permissions.includes('admin'))
+    // Someone is still signed in (the page reads who, for Add Admin).
+    fixture.viewer = 'sara'
     expect(at('/admin/admins')).toContain(adminsEn.list.empty)
   })
 
@@ -238,12 +261,27 @@ describe("an administrator's page", () => {
     for (const dd of html.match(/<dd[^>]*>/g)!) expect(dd).toContain('text-base break-words text-maroon')
   })
 
-  it('shows a regular Admin only Edit on another regular Admin', () => {
+  it('shows a regular Admin no actions on another regular Admin', () => {
     fixture.viewer = 'zaid'
     const html = actions(at('/admin/admins/nouf'))
-    expect(html).toContain('href="/admin/admins/nouf/edit"')
+    expect(html).not.toContain('/edit')
     expect(html).not.toContain('Make Super Admin')
     expect(html).not.toContain('>Delete Admin<')
+  })
+
+  it('shows a regular Admin no Edit on their own account either', () => {
+    fixture.viewer = 'nouf'
+    const html = actions(at('/admin/admins/nouf'))
+    expect(html).not.toContain('/edit')
+    expect(html).not.toContain('Make Super Admin')
+    expect(html).not.toContain('>Delete Admin<')
+  })
+
+  it('says why, after Edit Admin sent a regular Admin back', () => {
+    fixture.viewer = 'nouf'
+    const html = at('/admin/admins/zaid', { notAllowed: adminsEn.edit.readOnly })
+    expect(html).toMatch(/role="status"[^>]*><p[^>]*bg-status-pending-bg[^>]*><svg[^>]*lucide-circle-alert[^>]*>.*?<\/svg>Only the Super Admin can edit Admins\.<\/p>/)
+    expect(at('/admin/admins/zaid')).not.toContain(adminsEn.edit.readOnly)
   })
 
   it("shows a regular Admin the Super Admin's details only, and says why", () => {
@@ -337,11 +375,39 @@ describe('Edit Admin', () => {
     expect(at('/admin/admins/nouf/edit')).not.toContain('Make Super Admin')
   })
 
-  it("is read-only for a regular Admin on the Super Admin's account", () => {
+  it('sends a regular Admin away from every Edit Admin page, their own included (nothing of the page rendered)', () => {
     fixture.viewer = 'nouf'
-    const html = at(`/admin/admins/${SUPER}/edit`)
+    for (const id of [SUPER, 'zaid', 'nouf']) {
+      const html = at(`/admin/admins/${id}/edit`)
+      expect(html).not.toContain('<form')
+      expect(html).not.toContain('<h1')
+    }
+    expect(adminsEn.edit.readOnly).toBe('Only the Super Admin can edit Admins.')
+  })
+
+  it('explains, without the form, when the Super Admin could not be read', () => {
+    fixture.viewer = 'nouf'
+    fixture.superAdmin = { status: 'error', superAdminId: null }
+    const html = at('/admin/admins/nouf/edit')
     expect(html).not.toContain('<form')
-    expect(html).toContain(adminsEn.edit.readOnly)
+    expect(html).toContain(adminsEn.list.loadFailed.replaceAll("'", '&#x27;'))
+  })
+
+  it('shows the email read-only to the Super Admin (announced as read-only), greyed like Upload SOP’s Department', () => {
+    const html = at('/admin/admins/nouf/edit')
+    const input = html.match(/<input[^>]*name="email"[^>]*>/)![0]
+    expect(input).toContain('readOnly=""')
+    expect(input).toContain('value="nouf@example.test"')
+    expect(input).not.toMatch(/\sdisabled=""/)
+    expect(input).not.toMatch(/\srequired=""/)
+    // No text under it.
+    expect(input).not.toContain('aria-describedby')
+    // The same look as Department: a beige border and a half-beige background (design tokens only).
+    expect(html).toContain('[&amp;_input]:border-beige [&amp;_input]:bg-beige/50')
+    // Their own account too.
+    expect(at(`/admin/admins/${SUPER}/edit`).match(/<input[^>]*name="email"[^>]*>/)![0]).toContain('readOnly=""')
+    // The other fields stay editable.
+    expect(html.match(/<input[^>]*name="name"[^>]*>/)![0]).not.toContain('readOnly')
   })
 
   it('opens for the Super Admin on their own account', () => {
@@ -363,6 +429,31 @@ describe('Add Admin', () => {
     expect(html.match(/>\*</g)).toHaveLength(3)
     expect(html).toMatch(/<a[^>]*href="\/admin\/admins"[^>]*>Cancel<\/a>/)
   })
+
+  it('sends a regular Admin away (nothing of the page rendered)', () => {
+    fixture.viewer = 'nouf'
+    const html = at('/admin/admins/new')
+    expect(html).not.toContain('<form')
+    expect(html).not.toContain('<h1')
+    expect(adminsEn.add.readOnly).toBe('Only the Super Admin can add Admins.')
+  })
+
+  it('shows no form while the Super Admin is loading or unknown, and none when no Super Admin is assigned', () => {
+    fixture.superAdmin = { status: 'loading', superAdminId: null }
+    expect(at('/admin/admins/new')).not.toContain('<form')
+    expect(at('/admin/admins/new')).toContain(adminsEn.list.loading)
+    fixture.superAdmin = { status: 'error', superAdminId: null }
+    expect(at('/admin/admins/new')).not.toContain('<form')
+    expect(at('/admin/admins/new')).toContain(adminsEn.list.loadFailed.replaceAll("'", '&#x27;'))
+    // None assigned: sent away, as a regular Admin.
+    fixture.superAdmin = { status: 'ready', superAdminId: null }
+    expect(at('/admin/admins/new')).not.toContain('<form')
+    expect(at('/admin/admins/new')).not.toContain('<h1')
+  })
+
+  it('says why the server refused a regular Admin', () => {
+    expect(adminsEn.add.failures['super-admin-required']).toBe('Only the Super Admin can add Admins. The permission may have just changed: refresh the page.')
+  })
 })
 
 describe('Make Super Admin', () => {
@@ -374,7 +465,7 @@ describe('Make Super Admin', () => {
     expect(text.consequences.map((line) => line.replace('{name}', 'Nouf Saleh'))).toEqual([
       'Nouf Saleh will become the new Super Admin.',
       'Your permission will change to a regular Admin.',
-      'You will lose permission to delete Admins and transfer the Super Admin permission.',
+      'You will lose permission to add, edit and delete other Admins, and to transfer the Super Admin permission.',
       'You will retain your regular Admin permissions.',
     ])
     expect(text.effect).toBe('This change will take effect immediately.')

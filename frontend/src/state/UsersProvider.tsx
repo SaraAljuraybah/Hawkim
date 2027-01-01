@@ -167,17 +167,10 @@ export function UsersProvider({ children }: { children: ReactNode }) {
       if (!target) throw new AdminActionError('not-found')
       const name = details.name.trim()
       const phone = normalizePhone(details.phone)
-      const email = details.email.trim().toLowerCase()
       if (!name || !phone) throw new AdminActionError('invalid')
-      // First, so that a failure leaves everything as it was.
       if (name !== target.name || phone !== target.phone) {
         const saved = await updateAdminDetails(userId, name, phone)
         commit(latestRef.current.map((user) => (user.id === userId ? { ...user, ...saved } : user)))
-      }
-      // Then the email, with the sign-in account (as Edit Staff does).
-      if (email !== target.email.toLowerCase()) {
-        const savedEmail = await changeUserEmail(userId, email)
-        commit(latestRef.current.map((user) => (user.id === userId ? { ...user, email: savedEmail } : user)))
       }
     },
     [commit],

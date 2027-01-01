@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { CircleCheck, Eye, Info, LoaderCircle, Pencil, Plus, UserCog } from 'lucide-react'
+import { CircleAlert, CircleCheck, Eye, Info, LoaderCircle, Pencil, Plus, UserCog } from 'lucide-react'
 import { AdminRoleBadge } from '../../components/admin/AdminRoleBadge'
 import { DeleteAdminButton } from '../../components/admin/DeleteAdminButton'
 import { EmailDetail } from '../../components/admin/DetailsCard'
@@ -32,7 +32,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useAdminInvitations } from '../../hooks/useStaffInvitations'
 import { useSuperAdmin } from '../../hooks/useSuperAdmin'
 import {
-  ADMIN_ROLES, ADMIN_SORTS, ADMIN_STATUSES, adminRole, adminSortMenu, adminTabSort, administratorsWithStatus, canCancelAdminInvitation, canDeleteAdmin,
+  ADMIN_ROLES, ADMIN_SORTS, ADMIN_STATUSES, adminRole, adminSortMenu, adminTabSort, administratorsWithStatus, canAddAdmin, canCancelAdminInvitation, canDeleteAdmin,
   canEditAdmin, canManageAdminInvitations, canReactivateAdmin, listAdmins, type AdminSort, type AdminStatus,
 } from '../../lib/adminAccess'
 import { formatDateTime } from '../../lib/format'
@@ -51,9 +51,13 @@ const invitationStatusOptions = INVITATION_STATUSES.map((value) => ({ value, lab
 const INVITATION_BADGES = { sent: 'pending', expired: 'cancelled' } as const
 const invitationBadgeLabels = { ...statusLabelsEn, pending: invitationText.statuses.sent, cancelled: invitationText.statuses.expired }
 
-/** Set after deleting an administrator or transferring the role, to say so on the list. */
+/**
+ * Set after deleting an administrator or transferring the role, to say so on the list (`notice`); and by Add Admin,
+ * when the viewer may not add Admins (`notAllowed`: why).
+ */
 export interface AdminAdminsLocationState {
   notice?: string
+  notAllowed?: string
 }
 
 /**
@@ -92,8 +96,9 @@ export function AdminAdminsPage() {
   const { status, users, markInvitationCancelled } = useUsers()
   const superAdmin = useSuperAdmin()
   const navigate = useNavigate()
-  const arrived = (useLocation().state as AdminAdminsLocationState | null)?.notice
-  const [notice, setNotice] = useState(arrived ?? '')
+  const arrivedState = useLocation().state as AdminAdminsLocationState | null
+  const [notice, setNotice] = useState(arrivedState?.notice ?? '')
+  const [notAllowed, setNotAllowed] = useState(arrivedState?.notAllowed ?? '')
   const [refused, setRefused] = useState<{ title: string; reasons: string[] }>()
   const noticeRef = useRef<HTMLDivElement>(null)
   const refusedRef = useRef<HTMLDivElement>(null)
@@ -141,19 +146,20 @@ export function AdminAdminsPage() {
   )
   const [previewing, setPreviewing] = useState<User>()
   const loading = status === 'loading' || superAdmin.status === 'loading'
-  // Only the Super Admin can delete or reactivate Admins, so only they get that last column (no empty column for
-  // anyone else). (Worked out only when there are rows to show.)
+  // Only the Super Admin can edit, delete or reactivate Admins (20270101130000: editing too), so only they get those
+  // columns (no empty column for anyone else). (Worked out only when there are rows to show.)
   const showLast = visible.length > 0 && superAdmin.status === 'ready' && canReactivateAdmin(viewer.id, superAdminId)
   // A deleted Admin can't be edited: Deactivated Admins has Preview, then Reactivate.
   const actionKeys = deactivatedTab
     ? (showLast ? (['preview', 'reactivate'] as const) : (['preview'] as const))
-    : (showLast ? (['preview', 'edit', 'delete'] as const) : (['preview', 'edit'] as const))
+    : (showLast ? (['preview', 'edit', 'delete'] as const) : (['preview'] as const))
   const panelIds = tabIds(TAB_ID_PREFIX, adminStatus)
   const failed = status === 'error' || superAdmin.status === 'error'
 
   function deleted(message: string) {
     flushSync(() => {
       setRefused(undefined)
+      setNotAllowed('')
       setNotice(message)
     })
     // The row is gone: focus the notice instead.
@@ -162,6 +168,7 @@ export function AdminAdminsPage() {
   function refuse(title: string, reasons: string[]) {
     flushSync(() => {
       setNotice('')
+      setNotAllowed('')
       setRefused({ title, reasons })
     })
     refusedRef.current?.focus()
@@ -220,13 +227,22 @@ export function AdminAdminsPage() {
           <h1 className="text-2xl tracking-tight sm:text-3xl">{content.title}</h1>
           <p className="mt-2 max-w-2xl text-text-gray">{content.description}</p>
         </div>
-        <Button to={content.add.href} className="shrink-0 self-start sm:self-auto">
-          <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-          {content.add.label}
-        </Button>
+        {/* Only the Super Admin adds Admins (the database refuses anyone else as well). */}
+        {superAdmin.status === 'ready' && canAddAdmin(viewer.id, superAdminId) && (
+          <Button to={content.add.href} className="shrink-0 self-start sm:self-auto">
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+            {content.add.label}
+          </Button>
+        )}
       </div>
 
       <div role="status" ref={noticeRef} tabIndex={-1} className="rounded-lg focus:outline-none">
+        {notAllowed && (
+          <p className="mt-6 flex items-center gap-2 rounded-lg border border-status-pending-fg/25 bg-status-pending-bg px-4 py-3 text-sm font-medium text-status-pending-fg">
+            <CircleAlert aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+            {notAllowed}
+          </p>
+        )}
         {notice && (
           <p className="mt-6 flex items-center gap-2 rounded-lg border border-status-approved-fg/25 bg-status-approved-bg px-4 py-3 text-sm font-medium text-status-approved-fg">
             <CircleCheck aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />

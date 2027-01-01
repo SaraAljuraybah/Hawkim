@@ -65,6 +65,10 @@ insert into public.user_roles (user_id, role) values
   ('99000000-0000-4000-8000-000000000001', 'admin'), ('99000000-0000-4000-8000-000000000002', 'author'),
   ('99000000-0000-4000-8000-000000000003', 'admin'), ('99000000-0000-4000-8000-000000000008', 'author');
 update auth.users set banned_until = now() + interval '1 day' where id = '99000000-0000-4000-8000-000000000003';
+-- Add Admin is the Super Admin's only (20270101130000): admin 1 is the Super Admin here.
+-- (only_super_admin_manages_admins.sql covers a regular Admin being refused.)
+update public.organizations set super_admin_id = '99000000-0000-4000-8000-000000000001'
+where id = (select p.organization_id from public.profiles p where p.id = '99000000-0000-4000-8000-000000000001');
 insert into public.employee_positions (profile_id, department_id, title) values ('99000000-0000-4000-8000-000000000008', 'au-home', 'Second');
 update public.profiles set deleted_at = now() where id in ('99000000-0000-4000-8000-000000000008', '99000000-0000-4000-8000-000000000009');
 

@@ -102,6 +102,8 @@ async function blocked(actor, target, total) {
 // ---------- setup ----------
 const RA = 'regulatory-affairs'
 const admin = await person('admin', 'quality-assurance', ['admin'])
+// Only the Super Admin adds or edits other Admins (20270101130000): the first Admin is the Super Admin (local_people.mjs).
+const chief = await people.firstAdmin()
 const author = await person('author', RA, ['author'])
 const coauthor = await person('coauthor', RA, ['author'])
 const reviewer = await person('reviewer', RA, ['reviewer'])
@@ -114,13 +116,13 @@ const finished = await person('finished', RA, ['author'])
 await check('1. A System Admin is created without a department or position', async () => {
   const email = `e2e-staff-sysadmin-${run}@test.invalid`
   const { user } = await ok(service.auth.admin.createUser({ email, email_confirm: true, password: `E2e-${randomUUID()}` }), 'create account')
-  const saved = await ok(admin.client.rpc('add_user', { p_user_id: user.id, p_email: email, p_full_name: 'E2E System Admin', p_phone: '+966511111111',
+  const saved = await ok(chief.client.rpc('add_user', { p_user_id: user.id, p_email: email, p_full_name: 'E2E System Admin', p_phone: '+966511111111',
     p_position: null, p_department_id: null, p_roles: ['admin'] }), 'add_user')
   assert(saved.departmentId === null && saved.position === null, `saved ${JSON.stringify(saved)}`)
   const row = await db.row(`select department_id, position from public.profiles where id = ${lit(user.id)}`)
   assert(row.department_id === null && row.position === null, 'stored with organizational fields')
   // Editing them keeps it that way, whatever department or position is sent.
-  const edited = await ok(admin.client.rpc('save_user', { p_user_id: user.id, p_full_name: 'E2E System Admin Two', p_phone: '+966522222222', p_position: 'Ignored',
+  const edited = await ok(chief.client.rpc('save_user', { p_user_id: user.id, p_full_name: 'E2E System Admin Two', p_phone: '+966522222222', p_position: 'Ignored',
     p_department_id: RA, p_roles: ['admin'], p_expected_department_id: null, p_expected_roles: ['admin'] }), 'save_user admin')
   assert(edited.name === 'E2E System Admin Two' && edited.departmentId === null && edited.position === null, `edited ${JSON.stringify(edited)}`)
 })
@@ -331,7 +333,7 @@ await check('18. update-user-email refuses: taken email (nothing changes), non-a
 
 await check('19. add-user creates a System Admin without a department or position, and refuses staff without them', async () => {
   const email = `e2e-staff-fn-admin-${run}@test.invalid`
-  const added = await admin.client.functions.invoke('add-user', { body: { name: 'E2E Function Admin', email, phone: '+966533333333', permissions: ['admin'] } })
+  const added = await chief.client.functions.invoke('add-user', { body: { name: 'E2E Function Admin', email, phone: '+966533333333', permissions: ['admin'] } })
   if (added.error?.context?.status === 503) throw new Skip('add-user is not configured here (SNDR_API_KEY); serve the functions with --env-file')
   assert(!added.error, `add-user: ${added.error?.message}`)
   assert(added.data.user.departmentId === null && added.data.user.position === null, `saved ${JSON.stringify(added.data.user)}`)

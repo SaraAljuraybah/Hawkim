@@ -2356,9 +2356,11 @@ export interface AdminsContent {
     /**
      * `deactivated-admin`: the email is a deleted Admin's (reactivated from the Deactivated Admins tab instead);
      * `deactivated-staff`: a deactivated staff member's (reactivated from the Deactivated Staff tab instead);
-     * `super-admin-required`: an Admin's whose invitation was cancelled (only the Super Admin invites them again).
+     * `super-admin-required`: only the Super Admin adds Admins (the viewer isn't the Super Admin, or no longer is).
      */
     failures: Record<'forbidden' | 'email-taken' | 'invalid' | 'account-failed' | 'account-blocked' | 'deactivated-admin' | 'deactivated-staff' | 'super-admin-required' | 'failed', string>
+    /** Only the Super Admin adds Admins: the notice on the Admins list when anyone else opens Add Admin. */
+    readOnly: string
   }
   form: UserFormText
   edit: {
@@ -2368,10 +2370,11 @@ export interface AdminsContent {
     saving: string
     saved: string
     notSaved: string
-    emailNotSaved: string
     failures: Record<AdminActionFailure, string>
-    emailFailures: Record<'forbidden' | 'not-found' | 'email-taken' | 'invalid' | 'account-failed' | 'failed', string>
-    /** Shown instead of the form to a regular Admin who opens the Super Admin's Edit page. */
+    /**
+     * Only the Super Admin edits Admins: the notice on the Admin's page when anyone else opens Edit Admin (their own
+     * included), and the explanation when the Super Admin couldn't be read.
+     */
     readOnly: string
     discard: { title: string; description: string; keep: string; discard: string }
   }

@@ -111,9 +111,10 @@ export const adminsEn: AdminsContent = {
       'account-blocked': "This person's account is blocked. Ask the project owner to unblock it.",
       'deactivated-admin': 'This email belongs to a deactivated admin. Reactivate them from the Deactivated Admins tab.',
       'deactivated-staff': 'This email belongs to a deactivated staff member. Reactivate them from the Deactivated Staff tab.',
-      'super-admin-required': 'This email belongs to an Admin whose invitation was cancelled. Only the Super Admin can invite them again.',
+      'super-admin-required': 'Only the Super Admin can add Admins. The permission may have just changed: refresh the page.',
       failed: 'Check your connection and try again.',
     },
+    readOnly: 'Only the Super Admin can add Admins.',
   },
 
   form: {
@@ -134,22 +135,13 @@ export const adminsEn: AdminsContent = {
 
   edit: {
     title: 'Edit Admin',
-    subtitle: "Change the Admin's details. Their permission stays the same.",
+    subtitle: "Change the Admin's name and phone number. Their email and permission stay the same.",
     submit: 'Save Changes',
     saving: 'Saving…',
     saved: 'Changes saved.',
     notSaved: "Changes weren't saved:",
-    emailNotSaved: "The other changes were saved, but the email wasn't:",
     failures,
-    emailFailures: {
-      forbidden: "You don't have permission to change this email. Sign in again and retry.",
-      'not-found': 'This Admin no longer exists. Refresh the page.',
-      'email-taken': 'Someone with this email already has a Hawkim account.',
-      invalid: 'Enter a valid email address, e.g. name@example.com.',
-      'account-failed': "The sign-in email couldn't be changed. Try again in a few minutes.",
-      failed: 'Check your connection and try again.',
-    },
-    readOnly: 'Only the Super Admin can edit the Super Admin’s account.',
+    readOnly: 'Only the Super Admin can edit Admins.',
     discard: {
       title: 'Discard unsaved changes?',
       description: "Your changes to this Admin haven't been saved. If you leave now, they'll be lost.",
@@ -217,7 +209,7 @@ export const adminsEn: AdminsContent = {
     consequences: [
       '{name} will become the new Super Admin.',
       'Your permission will change to a regular Admin.',
-      'You will lose permission to delete Admins and transfer the Super Admin permission.',
+      'You will lose permission to add, edit and delete other Admins, and to transfer the Super Admin permission.',
       'You will retain your regular Admin permissions.',
     ],
     effect: 'This change will take effect immediately.',
