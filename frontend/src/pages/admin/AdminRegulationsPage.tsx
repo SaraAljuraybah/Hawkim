@@ -11,7 +11,7 @@ import { IconButton } from '../../components/ui/IconButton'
 import { adminEn } from '../../content/admin.en'
 import type { GuidelineVersion } from '../../data/mock/types'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { deleteBlocker, deleteRefusal, newestVersion, versionInProgress } from '../../lib/guidelines'
+import { deleteBlocker, deleteRefusal, deleteVersionQuestion, newestVersion, versionInProgress } from '../../lib/guidelines'
 import { adminRegulationEditPath, adminRegulationPath } from '../../lib/routes'
 import { GuidelineError } from '../../services/guidelines'
 import { useGuidelines } from '../../state/guidelinesContext'
@@ -208,7 +208,7 @@ export function AdminRegulationsPage() {
       <ConfirmDialog
         open={!!deleting}
         title={text.deleteDialog.title}
-        description={deleting ? text.deleteDialog.description.replace('{name}', label(deleting)) : ''}
+        description={deleting ? deleteVersionQuestion(text.deleteDialog, deleting, label(deleting)) : ''}
         cancelLabel={text.deleteDialog.cancel}
         confirmLabel={text.deleteDialog.confirm}
         error={refusal || undefined}

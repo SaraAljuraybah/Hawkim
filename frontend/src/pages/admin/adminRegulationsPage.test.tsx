@@ -8,7 +8,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { AdminRegulationsPage } from './AdminRegulationsPage'
 import { RegulationDetailsPage } from './RegulationDetailsPage'
 import { navLinks } from '../../lib/sidebarNav'
-import { deleteBlocker, deleteRefusal } from '../../lib/guidelines'
+import { deleteBlocker, deleteRefusal, deleteVersionQuestion } from '../../lib/guidelines'
 import { guidelineError } from '../../services/guidelines'
 
 const requirement = { id: 'R1', module: 'Module I', section: 'I.B.10', sectionTitle: 'Record management', shortTitle: 'Access', page: 22, summary: '' }
@@ -287,6 +287,20 @@ describe('the Delete GVP Version warning', () => {
     expect(html.match(/<button[^>]*>Cancel<\/button>/)![0]).toContain('autofocus')
     expect(html.match(/<button[^>]*>Delete<\/button>/)![0]).toContain('bg-maroon')
     expect(html).toContain('<div role="alert"></div>')
+  })
+
+  it('says that deleting cancels or stops the processing of a version waiting to be processed or being processed', () => {
+    const added = (status?: NonNullable<GuidelineVersion['processing']>['status']): GuidelineVersion =>
+      ({ ...v50, neverCurrent: true, ...(status ? { processing: { status } } : {}) })
+    const name = 'SFDA GVP Guideline v5.1'
+    expect(deleteVersionQuestion(text, added('waiting'), name))
+      .toBe('SFDA GVP Guideline v5.1 is waiting to be processed. Deleting it will cancel the processing and delete the version.')
+    expect(deleteVersionQuestion(text, added('processing'), name))
+      .toBe('SFDA GVP Guideline v5.1 is still being processed. Deleting it will stop the processing and delete the version.')
+    // Any other state: the usual question.
+    for (const version of [added('ready'), added('failed'), added(), v50]) {
+      expect(deleteVersionQuestion(text, version, name)).toBe("Are you sure you want to delete SFDA GVP Guideline v5.1? This can't be undone.")
+    }
   })
 
   it('shows why deleting didn\'t work in the dialog, and has no refusal texts any more', () => {

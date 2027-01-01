@@ -8,7 +8,7 @@ import { CurrentBadge } from '../../components/ui/CurrentBadge'
 import { GuidelineVersionView } from '../../components/ui/GuidelineVersionView'
 import { adminEn } from '../../content/admin.en'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { newestVersion } from '../../lib/guidelines'
+import { deleteVersionQuestion, newestVersion } from '../../lib/guidelines'
 import { GuidelineError } from '../../services/guidelines'
 import { useGuidelines } from '../../state/guidelinesContext'
 import { NotFoundPage } from '../NotFoundPage'
@@ -130,7 +130,7 @@ export function RegulationDetailsPage() {
         <ConfirmDialog
           open={confirmingDelete}
           title={names.deleteDialog.title}
-          description={names.deleteDialog.description.replace('{name}', label)}
+          description={deleteVersionQuestion(names.deleteDialog, version, label)}
           cancelLabel={names.deleteDialog.cancel}
           confirmLabel={names.deleteDialog.confirm}
           error={refusal || undefined}

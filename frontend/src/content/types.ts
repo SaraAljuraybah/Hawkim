@@ -1659,8 +1659,14 @@ export interface AdminRegulationsContent {
   deleted: string
   /** After deleting a version that was being processed: its processing stops, then it is deleted. */
   cancelled: string
-  /** `permission` and `failed`: why deleting didn't work, shown in the dialog. */
-  deleteDialog: { title: string; description: string; cancel: string; confirm: string; permission: string; failed: string }
+  /**
+   * `description`: the question for a version that is not being processed; `waiting` and `processing` instead, for an
+   * added version waiting to be processed or being processed (deleting it cancels or stops that). `{name}` is the
+   * version's label (`versionLabel`). `permission` and `failed`: why deleting didn't work, shown in the dialog.
+   */
+  deleteDialog: {
+    title: string; description: string; waiting: string; processing: string; cancel: string; confirm: string; permission: string; failed: string
+  }
 }
 
 export interface AdminRegulationFormContent {

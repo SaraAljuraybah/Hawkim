@@ -42,6 +42,18 @@ export function newestVersion(allVersions: GuidelineVersion[], fallback: Guideli
 }
 
 /**
+ * The Delete GVP Version? question for this version, with `name` (its label) in it: a version waiting to be processed
+ * or being processed says that deleting it cancels or stops the processing; any other says it can't be undone.
+ */
+export function deleteVersionQuestion(
+  text: { description: string; waiting: string; processing: string }, version: GuidelineVersion, name: string,
+): string {
+  const status = version.processing?.status
+  const question = status === 'waiting' ? text.waiting : status === 'processing' ? text.processing : text.description
+  return question.replace('{name}', name)
+}
+
+/**
  * The added version waiting for or being processed by the compliance service, if any. Only one at a time:
  * a new version can be added when it has finished (create_guideline_draft refuses otherwise).
  */

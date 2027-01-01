@@ -519,6 +519,8 @@ export const adminEn: AdminContent = {
     deleteDialog: {
       title: 'Delete GVP Version?',
       description: "Are you sure you want to delete {name}? This can't be undone.",
+      waiting: '{name} is waiting to be processed. Deleting it will cancel the processing and delete the version.',
+      processing: '{name} is still being processed. Deleting it will stop the processing and delete the version.',
       cancel: 'Cancel',
       confirm: 'Delete',
       permission: "You don't have permission to do this. Sign in again and retry.",
