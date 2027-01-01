@@ -22,8 +22,14 @@ function latestDefinition(name: string): { file: string; body: string } {
     return [{ file, body: sql.slice(at, at + end) }]
   })
   if (found.length === 0) throw new Error(`No migration defines public.${name}`)
+  // 20261231120000 only re-created some functions with their comments back: the same code (comments aside) as the
+  // file before it, which stays the source. A different body there would still count as the latest.
+  const code = (body: string) => body.slice(body.indexOf('('))
+  while (found.length > 1 && found[found.length - 1].file.endsWith(RESTORED)
+    && code(found[found.length - 1].body) === code(found[found.length - 2].body)) found.pop()
   return found[found.length - 1]
 }
+const RESTORED = '20261231120000_restore_function_comments.sql'
 const MIGRATION = '20261208150000_no_new_version_while_checking.sql'
 
 describe('the database (20261208150000)', () => {
